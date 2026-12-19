@@ -3,7 +3,7 @@ package server.entity;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-            // -- Add by Diaf 19/12/26 --//
+                // Add-By-Diaf | 2026-12-19 //
 // abstract class for training course to apply the inheritance //
 
 public abstract class TrainingCourse {

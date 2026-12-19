@@ -2,6 +2,7 @@ package server.entity;
 
 import java.time.LocalDateTime;
 
+                // Add-By-Diaf | 2026-12-19 //
 public class CertificationCourse extends TrainingCourse {
 
     public CertificationCourse(
