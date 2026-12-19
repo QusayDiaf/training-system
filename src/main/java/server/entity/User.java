@@ -1,7 +1,6 @@
 package server.entity;
 
 // add-by-diaf | 2026-12-19
-// حساب الدخول المشترك بين الطالب والأستاذ
 
 public class User {
 
