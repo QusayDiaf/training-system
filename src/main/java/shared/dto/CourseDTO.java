@@ -1,5 +1,7 @@
 package shared.dto;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 // add-by-diaf | 2026-12-19
@@ -20,4 +22,8 @@ public record CourseDTO(
         LocalDateTime endDate,
         boolean certificateAccredited,
         boolean registrationOpen
-) {}
+) implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+}

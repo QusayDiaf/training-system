@@ -1,0 +1,412 @@
+package server.service;
+
+import server.concurrency.CourseLockRegistry;
+import server.concurrency.EnrollmentQueueManager;
+import server.entity.Enrollment;
+import server.entity.TrainingCourse;
+import server.exception.CourseCapacityFullException;
+import server.exception.PrerequisiteMissingException;
+import server.exception.RegistrationClosedException;
+import server.exception.ResourceNotFoundException;
+import server.exception.TraineeAlreadyEnrolledException;
+import server.exception.UnauthorizedActionException;
+import server.mapper.EnrollmentMapper;
+import server.security.SessionContext;
+import shared.dto.EnrollmentDTO;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * خدمة التسجيل والإلغاء وإدارة قائمة الانتظار (FIFO).
+ *
+ * الضمانات المعمارية المطبّقة:
+ * 1) هوية الطالب تُؤخذ حصرياً من SessionContext الموثّق (لا ثقة بأي studentId يرسله الكلاينت).
+ * 2) إعادة التحقق من نافذة التسجيل، المتطلبات السابقة (COMPLETED)، والسعة تتم بالكامل
+ *    داخل قفل الكورس (CourseLockRegistry) وداخل معاملة واحدة (autoCommit(false) / rollback).
+ * 3) الإلغاء + ترقية أقدم طالب في قائمة الانتظار (FIFO) يتمان ذرياً في نفس المعاملة والقفل.
+ * 4) تزامن EnrollmentQueueManager يتم بعد نجاح التزام المعاملة حتى لا تتسرب حالة غير ملتزم بها
+ *    عند حدوث rollback.
+ */
+public class EnrollmentService {
+
+    public enum EnrollmentOutcomeType {
+        ENROLLED,
+        WAITLISTED
+    }
+
+    /**
+     * نتيجة طلب التسجيل: إما تسجيل فوري أو إدراج في قائمة الانتظار مع الترتيب.
+     */
+    public record EnrollmentOutcome(
+            EnrollmentOutcomeType outcomeType,
+            EnrollmentDTO enrollment,
+            Integer waitlistPosition
+    ) {}
+
+    /**
+     * نتيجة الإلغاء مع بيانات الطالب الذي تمت ترقيته تلقائياً من قائمة الانتظار (إن وُجد).
+     */
+    public record CancellationOutcome(
+            EnrollmentDTO cancelledEnrollment,
+            boolean removedFromWaitlist,
+            EnrollmentDTO promotedEnrollment
+    ) {}
+
+    /**
+     * مدخل قائمة الانتظار القادم من طبقة الـ DAO (waitlist_entries).
+     * يجب أن يكون مرتباً: ORDER BY id ASC.
+     */
+    public record WaitlistEntryRecord(
+            long id,
+            long courseId,
+            long studentId,
+            String studentName,
+            LocalDateTime joinedAt
+    ) {}
+
+    /**
+     * سياق معاملة قاعدة البيانات الممرّر من TransactionRunner.
+     * في تنفيذ JDBC يغلف هذا الكائن Connection مع autoCommit(false).
+     */
+    public interface TransactionContext {
+        <T> T unwrap(Class<T> type);
+    }
+
+    /**
+     * مشغّل المعاملات: في طبقة JDBC يقوم بفتح Connection، ضبط setAutoCommit(false)،
+     * تنفيذ callback، ثم commit عند النجاح أو rollback عند أي استثناء.
+     */
+    @FunctionalInterface
+    public interface TransactionRunner {
+        <T> T executeInTransaction(TransactionCallback<T> callback);
+    }
+
+    @FunctionalInterface
+    public interface TransactionCallback<T> {
+        T apply(TransactionContext tx);
+    }
+
+    /**
+     * عقد الربط مع طبقة الـ DAO (جميع الدوال تُنفّذ ضمن TransactionContext / Connection واحدة).
+     * ملاحظة: عند الربط مع MySQL تُنفّذ دوال القراءة الحساسة باستخدام SELECT ... FOR UPDATE.
+     */
+    public interface EnrollmentRepository {
+        Optional<TrainingCourse> findCourseForUpdate(TransactionContext tx, long courseId);
+
+        Optional<String> findStudentFullName(TransactionContext tx, long studentId);
+
+        Set<Long> findPrerequisiteCourseIds(TransactionContext tx, long courseId);
+
+        Set<Long> findCompletedCourseIds(TransactionContext tx, long studentId);
+
+        Optional<Enrollment> findEnrollmentForUpdate(TransactionContext tx, long courseId, long studentId);
+
+        int countEnrolledStudents(TransactionContext tx, long courseId);
+
+        Enrollment insertEnrollment(TransactionContext tx, long courseId, long studentId, LocalDateTime enrolledAt);
+
+        Enrollment updateEnrollmentStatus(
+                TransactionContext tx,
+                long courseId,
+                long studentId,
+                Enrollment.Status newStatus,
+                LocalDateTime timestamp
+        );
+
+        Optional<WaitlistEntryRecord> findWaitlistEntry(TransactionContext tx, long courseId, long studentId);
+
+        WaitlistEntryRecord enqueueWaitlist(TransactionContext tx, long courseId, long studentId, LocalDateTime joinedAt);
+
+        List<WaitlistEntryRecord> findWaitlistEntriesOrderedForUpdate(TransactionContext tx, long courseId);
+
+        void deleteWaitlistEntry(TransactionContext tx, long waitlistEntryId);
+
+        void deleteWaitlistEntryByCourseAndStudent(TransactionContext tx, long courseId, long studentId);
+    }
+
+    private final CourseLockRegistry lockRegistry;
+    private final EnrollmentQueueManager queueManager;
+    private final EnrollmentRepository repository;
+    private final TransactionRunner transactionRunner;
+    private final Clock clock;
+
+    public EnrollmentService(
+            CourseLockRegistry lockRegistry,
+            EnrollmentQueueManager queueManager,
+            EnrollmentRepository repository,
+            TransactionRunner transactionRunner
+    ) {
+        this(lockRegistry, queueManager, repository, transactionRunner, Clock.systemDefaultZone());
+    }
+
+    public EnrollmentService(
+            CourseLockRegistry lockRegistry,
+            EnrollmentQueueManager queueManager,
+            EnrollmentRepository repository,
+            TransactionRunner transactionRunner,
+            Clock clock
+    ) {
+        this.lockRegistry = Objects.requireNonNull(lockRegistry, "lockRegistry مطلوب.");
+        this.queueManager = Objects.requireNonNull(queueManager, "queueManager مطلوب.");
+        this.repository = Objects.requireNonNull(repository, "repository مطلوب.");
+        this.transactionRunner = Objects.requireNonNull(transactionRunner, "transactionRunner مطلوب.");
+        this.clock = Objects.requireNonNull(clock, "clock مطلوب.");
+    }
+
+    /**
+     * تسجيل الطالب الحالي (من الجلسة فقط) في الكورس.
+     * عند امتلاء السعة يُضاف تلقائياً إلى قائمة الانتظار FIFO.
+     */
+    public EnrollmentOutcome enroll(SessionContext session, long courseId) {
+        return enrollInternal(session, courseId, true);
+    }
+
+    /**
+     * تسجيل الطالب الحالي (من الجلسة فقط) في الكورس مع رمي CourseCapacityFullException
+     * بدلاً من الإدراج في قائمة الانتظار عند امتلاء المقاعد.
+     */
+    public EnrollmentOutcome enrollOrThrowWhenFull(SessionContext session, long courseId) {
+        return enrollInternal(session, courseId, false);
+    }
+
+    private EnrollmentOutcome enrollInternal(SessionContext session, long courseId, boolean allowWaitlist) {
+        long studentId = requireAuthenticatedStudentId(session);
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        record CommitAction(EnrollmentOutcome outcome, Runnable syncQueueAfterCommit) {}
+
+        CommitAction result = lockRegistry.executeWithLock(courseId, () ->
+                transactionRunner.executeInTransaction(tx -> {
+                    TrainingCourse course = repository.findCourseForUpdate(tx, courseId)
+                            .orElseThrow(() -> new ResourceNotFoundException("TrainingCourse", courseId));
+
+                    // 1) إعادة التحقق من نافذة التسجيل داخل القفل والمعاملة
+                    if (!course.isRegistrationOpen(now)) {
+                        throw new RegistrationClosedException(courseId);
+                    }
+
+                    String studentName = repository.findStudentFullName(tx, studentId)
+                            .orElseThrow(() -> new ResourceNotFoundException("Student", studentId));
+
+                    // 2) منع التكرار إذا كان ENROLLED أو COMPLETED (ويسمح بإعادة التسجيل بعد CANCELLED)
+                    Optional<Enrollment> existingOpt = repository.findEnrollmentForUpdate(tx, courseId, studentId);
+                    if (existingOpt.isPresent()) {
+                        Enrollment.Status status = existingOpt.get().getStatus();
+                        if (status == Enrollment.Status.ENROLLED || status == Enrollment.Status.COMPLETED) {
+                            throw new TraineeAlreadyEnrolledException(courseId, studentId);
+                        }
+                    }
+
+                    // 3) التحقق من إكمال جميع المتطلبات السابقة بحالة COMPLETED
+                    assertPrerequisitesCompleted(tx, courseId, studentId);
+
+                    // 4) إعادة التحقق من السعة داخل القفل والمعاملة
+                    int enrolledCount = repository.countEnrolledStudents(tx, courseId);
+                    if (enrolledCount < course.getCapacity()) {
+                        Enrollment enrollment = existingOpt.isPresent()
+                                ? repository.updateEnrollmentStatus(
+                                        tx, courseId, studentId, Enrollment.Status.ENROLLED, now)
+                                : repository.insertEnrollment(tx, courseId, studentId, now);
+
+                        repository.deleteWaitlistEntryByCourseAndStudent(tx, courseId, studentId);
+
+                        EnrollmentDTO dto = EnrollmentMapper.toDTO(enrollment, course.getTitle(), studentName);
+                        EnrollmentOutcome outcome = new EnrollmentOutcome(
+                                EnrollmentOutcomeType.ENROLLED,
+                                dto,
+                                null
+                        );
+                        return new CommitAction(outcome, () -> queueManager.remove(courseId, studentId));
+                    }
+
+                    // السعة ممتلئة
+                    if (!allowWaitlist) {
+                        throw new CourseCapacityFullException(courseId);
+                    }
+
+                    Optional<WaitlistEntryRecord> existingWaitlist = repository.findWaitlistEntry(tx, courseId, studentId);
+                    WaitlistEntryRecord ticket = existingWaitlist.orElseGet(
+                            () -> repository.enqueueWaitlist(tx, courseId, studentId, now)
+                    );
+
+                    List<WaitlistEntryRecord> ordered = repository.findWaitlistEntriesOrderedForUpdate(tx, courseId);
+                    int position = computeWaitlistPosition(ordered, studentId);
+
+                    EnrollmentOutcome outcome = new EnrollmentOutcome(
+                            EnrollmentOutcomeType.WAITLISTED,
+                            null,
+                            position
+                    );
+                    return new CommitAction(outcome, () ->
+                            queueManager.enqueueIfAbsent(courseId, studentId, ticket.joinedAt())
+                    );
+                })
+        );
+
+        // تُحدّث الذاكرة بعد نجاح commit المعاملة فقط
+        result.syncQueueAfterCommit().run();
+        return result.outcome();
+    }
+
+    /**
+     * إلغاء تسجيل الطالب الحالي (من الجلسة فقط) وترقية أقدم طالب مؤهل في قائمة الانتظار ذرياً.
+     */
+    public CancellationOutcome cancelEnrollment(SessionContext session, long courseId) {
+        long studentId = requireAuthenticatedStudentId(session);
+        return cancelEnrollmentInternal(courseId, studentId);
+    }
+
+    /**
+     * إلغاء تسجيل طالب محدد بواسطة ADMIN فقط.
+     */
+    public CancellationOutcome cancelEnrollmentByAdmin(SessionContext session, long courseId, long targetStudentId) {
+        Objects.requireNonNull(session, "session مطلوبة.");
+        if (!session.isAdmin()) {
+            throw new UnauthorizedActionException("هذا الإجراء مخصص للمشرف (ADMIN) فقط.");
+        }
+        return cancelEnrollmentInternal(courseId, targetStudentId);
+    }
+
+    private CancellationOutcome cancelEnrollmentInternal(long courseId, long studentId) {
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        record CommitAction(CancellationOutcome outcome, Runnable syncQueueAfterCommit) {}
+
+        CommitAction result = lockRegistry.executeWithLock(courseId, () ->
+                transactionRunner.executeInTransaction(tx -> {
+                    TrainingCourse course = repository.findCourseForUpdate(tx, courseId)
+                            .orElseThrow(() -> new ResourceNotFoundException("TrainingCourse", courseId));
+
+                    String studentName = repository.findStudentFullName(tx, studentId)
+                            .orElseThrow(() -> new ResourceNotFoundException("Student", studentId));
+
+                    Optional<Enrollment> existingOpt = repository.findEnrollmentForUpdate(tx, courseId, studentId);
+
+                    // حالة: الطالب موجود في قائمة الانتظار فقط وليس لديه تسجيل فعّال
+                    if (existingOpt.isEmpty() || existingOpt.get().getStatus() != Enrollment.Status.ENROLLED) {
+                        Optional<WaitlistEntryRecord> waitlistEntry = repository.findWaitlistEntry(tx, courseId, studentId);
+                        if (waitlistEntry.isPresent()) {
+                            repository.deleteWaitlistEntry(tx, waitlistEntry.get().id());
+                            CancellationOutcome outcome = new CancellationOutcome(null, true, null);
+                            return new CommitAction(outcome, () -> queueManager.remove(courseId, studentId));
+                        }
+                        throw new ResourceNotFoundException(
+                                "لا يوجد تسجيل فعّال (ENROLLED) أو طلب انتظار للطالب " + studentId + " في الكورس " + courseId
+                        );
+                    }
+
+                    // 1) إلغاء التسجيل الفعّال
+                    Enrollment cancelled = repository.updateEnrollmentStatus(
+                            tx, courseId, studentId, Enrollment.Status.CANCELLED, now
+                    );
+                    EnrollmentDTO cancelledDto = EnrollmentMapper.toDTO(cancelled, course.getTitle(), studentName);
+
+                    // 2) ترقية أقدم طالب مؤهل في قائمة الانتظار (FIFO) داخل نفس المعاملة
+                    List<Long> removedStudentIds = new ArrayList<>();
+                    EnrollmentDTO promotedDto = null;
+
+                    int enrolledCount = repository.countEnrolledStudents(tx, courseId);
+                    if (enrolledCount < course.getCapacity()) {
+                        List<WaitlistEntryRecord> orderedWaitlist =
+                                repository.findWaitlistEntriesOrderedForUpdate(tx, courseId);
+
+                        for (WaitlistEntryRecord candidate : orderedWaitlist) {
+                            long candidateId = candidate.studentId();
+
+                            // إزالة المرشّح إذا كان مسجلاً فعلياً مسبقاً
+                            Optional<Enrollment> candidateEnrollmentOpt =
+                                    repository.findEnrollmentForUpdate(tx, courseId, candidateId);
+                            if (candidateEnrollmentOpt.isPresent()) {
+                                Enrollment.Status st = candidateEnrollmentOpt.get().getStatus();
+                                if (st == Enrollment.Status.ENROLLED || st == Enrollment.Status.COMPLETED) {
+                                    repository.deleteWaitlistEntry(tx, candidate.id());
+                                    removedStudentIds.add(candidateId);
+                                    continue;
+                                }
+                            }
+
+                            // تخطي المرشّح إذا لم يعد مستوفياً للمتطلبات السابقة
+                            if (!hasCompletedPrerequisites(tx, courseId, candidateId)) {
+                                continue;
+                            }
+
+                            Enrollment promoted = candidateEnrollmentOpt.isPresent()
+                                    ? repository.updateEnrollmentStatus(
+                                            tx, courseId, candidateId, Enrollment.Status.ENROLLED, now)
+                                    : repository.insertEnrollment(tx, courseId, candidateId, now);
+
+                            repository.deleteWaitlistEntry(tx, candidate.id());
+                            removedStudentIds.add(candidateId);
+                            promotedDto = EnrollmentMapper.toDTO(
+                                    promoted, course.getTitle(), candidate.studentName()
+                            );
+                            break;
+                        }
+                    }
+
+                    CancellationOutcome outcome = new CancellationOutcome(cancelledDto, false, promotedDto);
+                    return new CommitAction(outcome, () -> {
+                        for (Long removedId : removedStudentIds) {
+                            queueManager.remove(courseId, removedId);
+                        }
+                    });
+                })
+        );
+
+        result.syncQueueAfterCommit().run();
+        return result.outcome();
+    }
+
+    private long requireAuthenticatedStudentId(SessionContext session) {
+        if (session == null) {
+            throw new UnauthorizedActionException("يجب تسجيل الدخول أولاً.");
+        }
+        if (!session.isStudent() || session.studentId() == null) {
+            throw new UnauthorizedActionException("هذه العملية متاحة للطلاب (STUDENT) فقط.");
+        }
+        return session.studentId();
+    }
+
+    private void assertPrerequisitesCompleted(TransactionContext tx, long courseId, long studentId) {
+        Set<Long> required = repository.findPrerequisiteCourseIds(tx, courseId);
+        if (required.isEmpty()) {
+            return;
+        }
+        Set<Long> completed = repository.findCompletedCourseIds(tx, studentId);
+        List<Long> missing = new ArrayList<>();
+        for (Long prereqId : required) {
+            if (!completed.contains(prereqId)) {
+                missing.add(prereqId);
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new PrerequisiteMissingException(courseId, missing);
+        }
+    }
+
+    private boolean hasCompletedPrerequisites(TransactionContext tx, long courseId, long studentId) {
+        Set<Long> required = repository.findPrerequisiteCourseIds(tx, courseId);
+        if (required.isEmpty()) {
+            return true;
+        }
+        Set<Long> completed = repository.findCompletedCourseIds(tx, studentId);
+        return completed.containsAll(required);
+    }
+
+    private int computeWaitlistPosition(List<WaitlistEntryRecord> ordered, long studentId) {
+        int position = 1;
+        for (WaitlistEntryRecord entry : ordered) {
+            if (entry.studentId() == studentId) {
+                return position;
+            }
+            position++;
+        }
+        return ordered.size();
+    }
+}
