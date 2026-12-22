@@ -19,7 +19,7 @@ import java.util.Set;
 
 /**
  * خدمة استعراض الكورسات والتحقق من المتطلبات وقوائم المسجلين.
- * تعتمد على TrainingCourse / courseId كنموذج أساسي في طبقة Java.
+ * تعتمد على TrainingCourse / courseId (المطابق لـ training_courses.id).
  */
 public class CourseService {
 
@@ -55,7 +55,7 @@ public class CourseService {
     }
 
     /**
-     * عقد الربط مع طبقة الـ DAO (CourseDAO / EnrollmentDAO).
+     * عقد الربط مع طبقة الـ DAO (CourseDAO / EnrollmentDAO / UserDAO).
      */
     public interface CourseRepository {
         List<CourseSnapshot> findAllCourses();
@@ -65,6 +65,11 @@ public class CourseService {
         Set<Long> findPrerequisiteCourseIds(long courseId);
 
         List<EnrollmentViewRecord> findEnrollmentsByCourse(long courseId);
+
+        /**
+         * يتحقق من الصلاحية الحالية للمشرف من جدول admins مباشرة (لا يعتمد على session.isAdmin).
+         */
+        boolean isAdmin(long userId);
     }
 
     private final CourseRepository courseRepository;
@@ -114,7 +119,7 @@ public class CourseService {
      * يرجع معرّفات الكورسات التي يجب إكمالها (COMPLETED) قبل التسجيل في هذا الكورس.
      */
     public Set<Long> getPrerequisiteCourseIds(long courseId) {
-        if (!courseRepository.findCourseById(courseId).isPresent()) {
+        if (courseRepository.findCourseById(courseId).isEmpty()) {
             throw new ResourceNotFoundException("TrainingCourse", courseId);
         }
         return courseRepository.findPrerequisiteCourseIds(courseId);
@@ -122,19 +127,22 @@ public class CourseService {
 
     /**
      * يرجع قائمة المسجّلين في كورس معيّن.
-     * مسموح فقط لـ ADMIN أو للـ INSTRUCTOR المالك للكورس.
+     * مسموح للأستاذ المالك للكورس (instructorId) أو لمشرف حالٍ موثّق من جدول admins.
      */
     public List<EnrollmentDTO> listCourseRoster(SessionContext session, long courseId) {
-        Objects.requireNonNull(session, "session مطلوبة.");
+        if (session == null) {
+            throw new UnauthorizedActionException("يجب تسجيل الدخول أولاً.");
+        }
+
         CourseSnapshot snapshot = courseRepository.findCourseById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("TrainingCourse", courseId));
 
-        boolean allowed = session.isAdmin()
-                || (session.isInstructor()
-                    && session.instructorId() != null
-                    && session.instructorId() == snapshot.course().getInstructorId());
+        boolean isCourseOwner = session.isInstructor()
+                && session.instructorId() != null
+                && session.instructorId() == snapshot.course().getInstructorId();
 
-        if (!allowed) {
+        // لغير المالك يُعاد التحقق الحي من جدول admins بدلاً من الاعتماد على قيمة الجلسة المخزنة
+        if (!isCourseOwner && !courseRepository.isAdmin(session.userId())) {
             throw new UnauthorizedActionException("غير مصرح لك باستعراض قائمة المسجّلين لهذا الكورس.");
         }
 

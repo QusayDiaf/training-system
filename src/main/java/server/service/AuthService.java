@@ -15,6 +15,10 @@ import java.util.Optional;
 /**
  * خدمة المصادقة وإدارة الجلسات على السيرفر.
  * تضمن عدم تمرير passwordHash أو كيان User الخام خارج حدود السيرفر.
+ *
+ * ملاحظة نموذج الصلاحيات:
+ * - تقرأ AuthAccount المعرّفات المستقلة (studentId, instructorId) وعلامة isAdmin
+ *   من جداول students / instructors / admins عبر استعلام واحد بـ LEFT JOIN.
  */
 public class AuthService {
 
@@ -23,13 +27,18 @@ public class AuthService {
      */
     public record AuthAccount(
             User user,
-            SessionContext.Role role,
             Long studentId,
-            Long instructorId
+            Long instructorId,
+            boolean isAdmin
     ) {
         public AuthAccount {
             Objects.requireNonNull(user, "user مطلوب.");
-            Objects.requireNonNull(role, "role مطلوب.");
+            if (studentId != null && studentId <= 0) {
+                throw new IllegalArgumentException("studentId يجب أن يكون رقماً موجباً.");
+            }
+            if (instructorId != null && instructorId <= 0) {
+                throw new IllegalArgumentException("instructorId يجب أن يكون رقماً موجباً.");
+            }
         }
     }
 
@@ -42,7 +51,7 @@ public class AuthService {
     ) {}
 
     /**
-     * عقد الربط مع طبقة الـ DAO (UserDAO / StudentDAO / InstructorDAO).
+     * عقد الربط مع طبقة الـ DAO (UserDAO).
      */
     public interface AuthRepository {
         Optional<AuthAccount> findByEmail(String normalizedEmail);
@@ -51,7 +60,7 @@ public class AuthService {
     }
 
     /**
-     * عقد التحقق من كلمة المرور (يُربط بمكتبة BCrypt/Argon2 أو PBKDF2 لاحقاً).
+     * عقد التحقق من كلمة المرور (يُربط بمكتبة موثوقة مثل Argon2id أو BCrypt لاحقاً).
      */
     @FunctionalInterface
     public interface PasswordVerifier {
@@ -92,9 +101,9 @@ public class AuthService {
         SessionContext session = sessionManager.createSession(
                 user.getId(),
                 user.getEmail(),
-                account.role(),
                 account.studentId(),
-                account.instructorId()
+                account.instructorId(),
+                account.isAdmin()
         );
 
         return new LoginResult(session, UserMapper.toDTO(user));
@@ -108,7 +117,7 @@ public class AuthService {
     }
 
     /**
-     * يتحقق من صلاحية الجلسة ويرجع سياق المستخدم الموثّق.
+     * يتحقق من صلاحية الجلسة (وعدم انتهائها) ويرجع سياق المستخدم الموثّق.
      */
     public SessionContext requireAuthenticated(String sessionId) {
         return sessionManager.requireSession(sessionId);

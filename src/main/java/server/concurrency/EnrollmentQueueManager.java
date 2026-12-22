@@ -1,148 +1,191 @@
 package server.concurrency;
 
 import java.time.LocalDateTime;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * مدير قائمة الانتظار (FIFO) في الذاكرة لكل كورس كطبقة تنسيق سريعة
- * متوافقة مع قاعدة الترتيب: (joinedAt تصاعدياً ثم sequenceId تصاعدياً).
+ * مدير حالة التزامن لكل كورس تدريبي (courseId) باستخدام:
+ * - {@link AtomicInteger} لعدد المقاعد المتاحة.
+ * - {@link ConcurrentLinkedQueue} لقائمة الانتظار (FIFO) بمعرّف تذكرة MySQL نفسه.
  *
- * ملاحظة:
- * - يجب استدعاء دواله داخل قفل الكورس عبر {@link CourseLockRegistry}
- *   أو الاعتماد على تزامنه الداخلي عند الاستخدام المستقل.
- * - المصدر الدائم للبيانات (Source of Truth) عند التوصيل مع MySQL هو جدول waitlist_entries.
+ * ملاحظات مهمة:
+ * - يجب استدعاء دوال التعديل داخل قفل الكورس عبر {@link CourseLockRegistry}
+ *   وبعد نجاح commit المعاملة فقط.
+ * - قاعدة البيانات (training_courses / enrolled_trainees / waitlist_entries)
+ *   تبقى المصدر الدائم للحقيقة والاستعادة عند أول تشغيل أو عند وسم الحالة كغير متزامنة.
  */
 public final class EnrollmentQueueManager {
 
     public record WaitlistTicket(
-            long sequenceId,
+            long id,
             long courseId,
             long studentId,
             LocalDateTime joinedAt
     ) {
         public WaitlistTicket {
-            if (courseId <= 0 || studentId <= 0) {
-                throw new IllegalArgumentException("معرّف الكورس والطالب يجب أن يكون موجباً.");
+            if (id <= 0 || courseId <= 0 || studentId <= 0) {
+                throw new IllegalArgumentException("المعرّفات (id, courseId, studentId) يجب أن تكون موجبة.");
             }
-            Objects.requireNonNull(joinedAt, "joinedAt مطلوب");
+            Objects.requireNonNull(joinedAt, "joinedAt مطلوب.");
         }
     }
 
-    private final ConcurrentHashMap<Long, Deque<WaitlistTicket>> queues = new ConcurrentHashMap<>();
-    private final AtomicLong sequenceGenerator = new AtomicLong(0);
+    private static final class CourseState {
+        final AtomicInteger availableSeats;
+        final ConcurrentLinkedQueue<WaitlistTicket> waitlist;
+        final AtomicBoolean initialized = new AtomicBoolean(false);
+        final AtomicBoolean dirty = new AtomicBoolean(false);
 
-    private Deque<WaitlistTicket> queueFor(long courseId) {
-        return queues.computeIfAbsent(courseId, id -> new ArrayDeque<>());
-    }
-
-    /**
-     * يضيف طالباً إلى نهاية قائمة الانتظار إذا لم يكن موجوداً مسبقاً في نفس الكورس.
-     */
-    public WaitlistTicket enqueueIfAbsent(long courseId, long studentId, LocalDateTime joinedAt) {
-        Objects.requireNonNull(joinedAt, "joinedAt مطلوب");
-        Deque<WaitlistTicket> queue = queueFor(courseId);
-        synchronized (queue) {
-            for (WaitlistTicket existing : queue) {
-                if (existing.studentId() == studentId) {
-                    return existing;
-                }
-            }
-            WaitlistTicket ticket = new WaitlistTicket(
-                    sequenceGenerator.incrementAndGet(),
-                    courseId,
-                    studentId,
-                    joinedAt
-            );
-            queue.addLast(ticket);
-            return ticket;
+        CourseState(int initialAvailableSeats, List<WaitlistTicket> orderedTickets) {
+            this.availableSeats = new AtomicInteger(Math.max(0, initialAvailableSeats));
+            this.waitlist = new ConcurrentLinkedQueue<>(orderedTickets);
+            this.initialized.set(true);
         }
     }
 
+    private final ConcurrentHashMap<Long, CourseState> states = new ConcurrentHashMap<>();
+
     /**
-     * يستخرج أقدم طالب في قائمة الانتظار وفق FIFO.
+     * يهيئ أو يعيد مزامنة حالة الكورس (المقاعد المتاحة + قائمة الانتظار مرتبة بـ id ASC) من قاعدة البيانات.
      */
-    public Optional<WaitlistTicket> pollNext(long courseId) {
-        Deque<WaitlistTicket> queue = queues.get(courseId);
-        if (queue == null) {
+    public void initializeCourseState(long courseId, int availableSeats, List<WaitlistTicket> orderedTickets) {
+        validateCourseId(courseId);
+        Objects.requireNonNull(orderedTickets, "orderedTickets مطلوبة.");
+        if (availableSeats < 0) {
+            throw new IllegalArgumentException("availableSeats لا يمكن أن يكون سالباً.");
+        }
+        states.put(courseId, new CourseState(availableSeats, orderedTickets));
+    }
+
+    public boolean needsReload(long courseId) {
+        CourseState state = states.get(courseId);
+        return state == null || !state.initialized.get() || state.dirty.get();
+    }
+
+    /**
+     * يسم حالة الكورس كغير متزامنة لإعادة تحميلها من قاعدة البيانات في الطلب التالي.
+     */
+    public void markDirty(long courseId) {
+        CourseState state = states.get(courseId);
+        if (state != null) {
+            state.dirty.set(true);
+        }
+    }
+
+    public Optional<Integer> getAvailableSeats(long courseId) {
+        CourseState state = states.get(courseId);
+        if (state == null || state.dirty.get()) {
             return Optional.empty();
         }
-        synchronized (queue) {
-            return Optional.ofNullable(queue.pollFirst());
+        return Optional.of(state.availableSeats.get());
+    }
+
+    /**
+     * ينقص المقاعد المتاحة بمقدار 1 بعد نجاح commit لتسجيل جديد.
+     */
+    public void decrementAvailableSeats(long courseId) {
+        CourseState state = states.get(courseId);
+        if (state != null) {
+            state.availableSeats.updateAndGet(current -> Math.max(0, current - 1));
         }
     }
 
     /**
-     * يزيل طالباً محدداً من قائمة الانتظار (مثلاً عند الإلغاء أو الترقية من قاعدة البيانات).
+     * يزيد المقاعد المتاحة بمقدار 1 بعد نجاح commit لإلغاء بدون ترقية.
      */
+    public void incrementAvailableSeats(long courseId, int capacity) {
+        CourseState state = states.get(courseId);
+        if (state != null) {
+            state.availableSeats.updateAndGet(current -> Math.min(capacity, current + 1));
+        }
+    }
+
+    /**
+     * يضيف تذكرة انتظار (بمعرّف قاعدة البيانات) إلى نهاية الطابور إذا لم تكن موجودة مسبقاً.
+     */
+    public void enqueueIfAbsent(long courseId, long ticketId, long studentId, LocalDateTime joinedAt) {
+        validateCourseId(courseId);
+        CourseState state = states.get(courseId);
+        if (state == null) {
+            throw new IllegalStateException("حالة الكورس غير مهيأة قبل إضافة تذكرة الانتظار: " + courseId);
+        }
+        for (WaitlistTicket existing : state.waitlist) {
+            if (existing.studentId() == studentId) {
+                return;
+            }
+        }
+        state.waitlist.offer(new WaitlistTicket(ticketId, courseId, studentId, joinedAt));
+    }
+
+    /**
+     * يستخرج أقدم تذكرة انتظار (FIFO).
+     */
+    public Optional<WaitlistTicket> pollNext(long courseId) {
+        CourseState state = states.get(courseId);
+        return state == null ? Optional.empty() : Optional.ofNullable(state.waitlist.poll());
+    }
+
+    public Optional<WaitlistTicket> peekFirst(long courseId) {
+        CourseState state = states.get(courseId);
+        return state == null ? Optional.empty() : Optional.ofNullable(state.waitlist.peek());
+    }
+
     public boolean remove(long courseId, long studentId) {
-        Deque<WaitlistTicket> queue = queues.get(courseId);
-        if (queue == null) {
+        CourseState state = states.get(courseId);
+        if (state == null) {
             return false;
         }
-        synchronized (queue) {
-            return queue.removeIf(ticket -> ticket.studentId() == studentId);
-        }
+        return state.waitlist.removeIf(ticket -> ticket.studentId() == studentId);
     }
 
-    /**
-     * يتحقق من وجود الطالب في قائمة الانتظار للكورس.
-     */
     public boolean contains(long courseId, long studentId) {
-        Deque<WaitlistTicket> queue = queues.get(courseId);
-        if (queue == null) {
+        CourseState state = states.get(courseId);
+        if (state == null) {
             return false;
         }
-        synchronized (queue) {
-            return queue.stream().anyMatch(ticket -> ticket.studentId() == studentId);
-        }
+        return state.waitlist.stream().anyMatch(ticket -> ticket.studentId() == studentId);
     }
 
     /**
      * يرجع موقع الطالب (1-based) في قائمة الانتظار، أو Optional.empty() إن لم يكن موجوداً.
      */
     public Optional<Integer> positionOf(long courseId, long studentId) {
-        Deque<WaitlistTicket> queue = queues.get(courseId);
-        if (queue == null) {
+        CourseState state = states.get(courseId);
+        if (state == null) {
             return Optional.empty();
         }
-        synchronized (queue) {
-            int pos = 1;
-            for (WaitlistTicket ticket : queue) {
-                if (ticket.studentId() == studentId) {
-                    return Optional.of(pos);
-                }
-                pos++;
+        int position = 1;
+        for (WaitlistTicket ticket : state.waitlist) {
+            if (ticket.studentId() == studentId) {
+                return Optional.of(position);
             }
-            return Optional.empty();
+            position++;
         }
+        return Optional.empty();
     }
 
-    /**
-     * يرجع لقطة غير قابلة للتعديل من قائمة الانتظار الحالية مرتبة FIFO.
-     */
     public List<WaitlistTicket> snapshot(long courseId) {
-        Deque<WaitlistTicket> queue = queues.get(courseId);
-        if (queue == null) {
+        CourseState state = states.get(courseId);
+        if (state == null) {
             return List.of();
         }
-        synchronized (queue) {
-            return List.copyOf(queue);
-        }
+        return List.copyOf(state.waitlist);
     }
 
     public int size(long courseId) {
-        Deque<WaitlistTicket> queue = queues.get(courseId);
-        if (queue == null) {
-            return 0;
-        }
-        synchronized (queue) {
-            return queue.size();
+        CourseState state = states.get(courseId);
+        return state == null ? 0 : state.waitlist.size();
+    }
+
+    private static void validateCourseId(long courseId) {
+        if (courseId <= 0) {
+            throw new IllegalArgumentException("courseId يجب أن يكون رقماً موجباً.");
         }
     }
 }
