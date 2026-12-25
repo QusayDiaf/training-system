@@ -28,6 +28,17 @@
 
 ## 3. عقود التكامل المطلوبة من طبقة الـ DAO (JDBC / MySQL)
 
+### فصل JDBC عن استعلامات المشروع
+
+| الكلاس | المسؤولية |
+|---|---|
+| `server.database.DatabaseConnection` | قراءة إعدادات MySQL وفتح اتصال جديد عند طلب `open()` |
+| `server.database.JdbcTransactionRunner` | تنفيذ `EnrollmentService.TransactionRunner` وإدارة اتصال واحد بمستوى `READ_COMMITTED` حتى الحفظ أو التراجع ثم الإغلاق |
+| `server.database.JdbcHelper` | تجهيز `PreparedStatement` وربط القيم وتحويل النتائج وإغلاق موارد الاستعلام |
+| `server.dao.UserDAO` و`CourseDAO` و`EnrollmentDAO` | كتابة SQL الخاص بالجداول وتحويل الصفوف إلى كائنات المشروع |
+
+تستخدم القراءة المستقلة `JdbcHelper.read(db, ...)` اتصالاً خاصاً بها. عندما تستقبل دالة في DAO سياق المعاملة `tx` تمرّره إلى `query` أو `update` أو `insert`. هكذا يقرأ `CourseDAO` التسجيل الذي أضافه `EnrollmentDAO` في المعاملة نفسها قبل الحفظ، وتراه الاتصالات المستقلة بعد نجاح `commit`.
+
 ### جدول `admins` (تحديث قاعدة البيانات الحالية `training_system_simple`)
 ```sql
 USE training_system_simple;

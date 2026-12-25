@@ -2,6 +2,9 @@ package server.dao;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import server.database.DatabaseConnection;
+import server.database.JdbcHelper;
+import server.database.JdbcTransactionRunner;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +19,7 @@ abstract class MySqlFixture {
             System.getenv().getOrDefault("TRAINING_TEST_DB_PORT", "3306")) + "/";
     private boolean created;
     protected DatabaseConnection db;
+    protected JdbcTransactionRunner transactions;
     protected final EnrollmentDAO dao = new EnrollmentDAO();
     protected CourseDAO courses;
     protected UserDAO users;
@@ -34,6 +38,7 @@ abstract class MySqlFixture {
             created = true;
         }
         db = database(schema);
+        transactions = new JdbcTransactionRunner(db);
         courses = new CourseDAO(db);
         users = new UserDAO(db);
         try (Connection c = db.open(); Statement st = c.createStatement()) {
@@ -41,16 +46,16 @@ abstract class MySqlFixture {
                 if (!ddl.isBlank()) st.execute(ddl);
             }
         }
-        db.executeInTransaction(tx -> {
+        transactions.executeInTransaction(tx -> {
             for (int i=1; i<=12; i++) {
-                DatabaseConnection.update(tx,"INSERT INTO users VALUES(?,?,?,?,?)",
+                JdbcHelper.update(tx,"INSERT INTO users VALUES(?,?,?,?,?)",
                         100+i,"طالب","رقم"+i,"u"+i+"@example.org",hash);
-                if (i<=10) DatabaseConnection.update(tx,"INSERT INTO students VALUES(?,?,?)",i,100+i,"S"+i);
+                if (i<=10) JdbcHelper.update(tx,"INSERT INTO students VALUES(?,?,?)",i,100+i,"S"+i);
             }
-            DatabaseConnection.update(tx,"INSERT INTO instructors VALUES(31,101,NULL),(32,111,'Java')");
-            DatabaseConnection.update(tx,"INSERT INTO admins(user_id) VALUES(101),(112)");
+            JdbcHelper.update(tx,"INSERT INTO instructors VALUES(31,101,NULL),(32,111,'Java')");
+            JdbcHelper.update(tx,"INSERT INTO admins(user_id) VALUES(101),(112)");
             for (int id=1; id<=3; id++) {
-                DatabaseConnection.update(tx,"INSERT INTO training_courses VALUES(?,?,?,?,?,?,?,?,?,?)",
+                JdbcHelper.update(tx,"INSERT INTO training_courses VALUES(?,?,?,?,?,?,?,?,?,?)",
                         id, "Course "+id, id==2 ? "CERTIFICATION_COURSE" : "TECHNICAL_WORKSHOP",
                         id==2 ? 32 : 31, 1, now.minusDays(1),now.plusDays(1),now.plusDays(2),now.plusDays(3),id==2);
             }
@@ -59,11 +64,11 @@ abstract class MySqlFixture {
     }
 
     protected void sql(String sql, Object... args) {
-        db.executeInTransaction(tx -> DatabaseConnection.update(tx,sql,args));
+        transactions.executeInTransaction(tx -> JdbcHelper.update(tx,sql,args));
     }
 
     protected int count(String sql) {
-        return db.read(sql, r -> r.getInt(1)).getFirst();
+        return JdbcHelper.read(db, sql, r -> r.getInt(1)).getFirst();
     }
 
     @AfterEach

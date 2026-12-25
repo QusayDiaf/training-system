@@ -4,6 +4,8 @@
 
 ## 1. النتيجة وحدودها
 
+**تحديث بعد فصل JDBC** نُقلت مسؤوليات الاتصال والمعاملات وتنفيذ الاستعلامات إلى `server.database`. نجح التشغيل اللاحق لـ `mvn -Pmysql-it clean verify` في 33 حالة، منها 7 محلية و26 على MySQL. أُضيف اختبار `repositoriesShareOneTransactionUntilCommit` للتحقق من مشاركة المعاملة وعزل القراءة وإغلاق الاتصال. الأرقام التالية تخص المراجعة الأصلية.
+
 نجحت 32 حالة Maven في كل واحد من ثلاثة تشغيلات نهائية متتالية. منها 25 اختبار تكامل على MySQL حقيقي. لا يشمل هذا الرقم زيادة مستقلة مقابل السيناريوهات العشرة في اختبار الفريق، إذ تعمل كلها داخل حالة Maven واحدة.
 
 لم يكن الملفان `TrainingSystem-Qusay-Implementation-Prompt-AR.md` و`TrainingSystem-Team-Review-AR.md` موجودين داخل docs أو في تاريخ الفروع المتاحة أو في نتائج البحث المحلي. لذلك تعذرت قراءتهما قبل التنفيذ والتحقق من شروطهما الخاصة. اعتمدت على نص التكليف و[عقد الخدمات](backend-service-contract.md) و[ملخص المحولات](TrainingSystem-Mapper-Summary.md) وتعريفات MySQL المحلية. راجعت كذلك الملاحظات ذات الصلة في دليل الفريق ومراجعة PR1 الأقدم المتاحين محلياً. لا يمكن اعتماد نسبة شاملة لمتطلبات الدكتورة دون النص الأصلي.
@@ -18,7 +20,9 @@
 |---|---|
 | pom.xml | Java 21 وConnector/J وJUnit وSurefire وFailsafe وBCrypt |
 | entity/User.java وStudent.java وInstructor.java وEnrollment.java | حقول نهائية وتحقق من القيم والأطوال وعلاقات الحساب ودقة الدرجة |
-| dao/DatabaseConnection.java | إعداد من البيئة، معاملات JDBC، معاملات الاستعلامات المربوطة، إغلاق الموارد، تمييز فشل محاولة الحفظ |
+| database/DatabaseConnection.java | إعدادات الاتصال من البيئة وفتح اتصالات MySQL |
+| database/JdbcTransactionRunner.java | إدارة المعاملات وإغلاق الاتصال وتمييز فشل محاولة الحفظ |
+| database/JdbcHelper.java | ربط قيم الاستعلامات وتحويل النتائج وإغلاق موارد JDBC |
 | dao/UserDAO.java | المصادقة بالإيميل، الأدوار المستقلة، ملفات الطالب والمدرب |
 | dao/CourseDAO.java | الكورسات والنوعان والكشف والعد والمواعيد وقفل التعديل وحفظ المتطلبات |
 | dao/EnrollmentDAO.java | التسجيل والانتظار وحالة الإكمال والدرجة وإعادة التفعيل وفحص الأدوار والدورات المستوردة |
@@ -108,15 +112,16 @@ mvn -Pmysql-it clean verify
 
 اقرأ نتائج XML من target/surefire-reports وtarget/failsafe-reports. أُزيلت فقط القواعد التي أنشأتها الاختبارات. أكد الفحص الختامي وجود training_system_simple بجداولها الثمانية دون بقاء قواعد الاختبار.
 
-للتطبيق الفعلي تُعرّف TRAINING_DB_URL بصيغة jdbc:mysql://host:3306/database وTRAINING_DB_USER وTRAINING_DB_PASSWORD خارج الكود. شغّل database/schema.sql في قاعدة جديدة خالية فقط. استخدم حساب تطبيق مستقل بصلاحية قراءة فقط على admins. لا تنفّذ سكربت الإنشاء فوق قاعدة الفريق. هذا مثال لربط الخدمات داخل السيرفر بعد الاستيراد من server.dao وserver.service وserver.security وserver.concurrency.
+للتطبيق الفعلي تُعرّف TRAINING_DB_URL بصيغة jdbc:mysql://host:3306/database وTRAINING_DB_USER وTRAINING_DB_PASSWORD خارج الكود. شغّل database/schema.sql في قاعدة جديدة خالية فقط. استخدم حساب تطبيق مستقل بصلاحية قراءة فقط على admins. لا تنفّذ سكربت الإنشاء فوق قاعدة الفريق. هذا مثال لربط الخدمات داخل السيرفر بعد الاستيراد من server.database وserver.dao وserver.service وserver.security وserver.concurrency.
 
 ```java
 var db = new DatabaseConnection();
+var transactions = new JdbcTransactionRunner(db);
 var sessions = new SessionManager();
 var auth = new AuthService(new UserDAO(db), sessions);
 var clock = java.time.Clock.systemDefaultZone();
 var queue = new EnrollmentQueueManager();
-var enrollment = new EnrollmentService(new CourseLockRegistry(), queue, new EnrollmentDAO(), db, clock);
+var enrollment = new EnrollmentService(new CourseLockRegistry(), queue, new EnrollmentDAO(), transactions, clock);
 var courses = new CourseService(new CourseDAO(db), clock, enrollment, java.util.Set.of());
 for (var course : courses.listCourses()) enrollment.restoreCourseState(course.id());
 ```

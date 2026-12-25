@@ -1,5 +1,6 @@
 package server.dao;
 
+import server.database.DatabaseConnection;
 import server.entity.Instructor;
 import server.entity.Student;
 import server.entity.User;
@@ -11,6 +12,8 @@ import java.sql.SQLException;
 import java.util.Objects;
 import java.util.Optional;
 
+import static server.database.JdbcHelper.read;
+
 public final class UserDAO implements AuthRepository {
     private final DatabaseConnection db;
 
@@ -20,7 +23,7 @@ public final class UserDAO implements AuthRepository {
 
     @Override
     public Optional<AuthAccount> findByEmail(String normalizedEmail) {
-        return db.read("""
+        return read(db, """
                 SELECT u.*, s.id AS student_id, i.id AS instructor_id, a.user_id IS NOT NULL AS is_admin
                 FROM users u LEFT JOIN students s ON s.user_id=u.id
                 LEFT JOIN instructors i ON i.user_id=u.id LEFT JOIN admins a ON a.user_id=u.id
@@ -32,18 +35,18 @@ public final class UserDAO implements AuthRepository {
 
     @Override
     public Optional<User> findUserById(long userId) {
-        return db.read("SELECT * FROM users WHERE id=?", UserDAO::user, userId).stream().findFirst();
+        return read(db, "SELECT * FROM users WHERE id=?", UserDAO::user, userId).stream().findFirst();
     }
 
     public Optional<Student> findStudentById(long studentId) {
-        return db.read("""
+        return read(db, """
                 SELECT u.*, s.student_number FROM students s JOIN users u ON s.user_id=u.id WHERE s.id=?
                 """, r -> new Student(studentId, user(r), r.getString("student_number")), studentId)
                 .stream().findFirst();
     }
 
     public Optional<Instructor> findInstructorById(long instructorId) {
-        return db.read("""
+        return read(db, """
                 SELECT u.*, i.specialization FROM instructors i JOIN users u ON i.user_id=u.id WHERE i.id=?
                 """, r -> new Instructor(instructorId, user(r), r.getString("specialization")), instructorId)
                 .stream().findFirst();

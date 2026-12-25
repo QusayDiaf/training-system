@@ -34,7 +34,7 @@ class BusinessIT extends MySqlFixture {
 
     @BeforeEach
     void wire() {
-        service = new EnrollmentService(new CourseLockRegistry(),queue,dao,db,clock);
+        service = new EnrollmentService(new CourseLockRegistry(),queue,dao,transactions,clock);
         catalog = new CourseService(courses,clock,service,Set.of(CourseService.Editor.ADMIN, CourseService.Editor.OWNER));
     }
 
@@ -189,7 +189,7 @@ class BusinessIT extends MySqlFixture {
         assertThrows(RegistrationClosedException.class, () -> service.enroll(second,2));
         sql("UPDATE training_courses SET registration_start=? WHERE id=3",now.plusSeconds(1));
         assertThrows(RegistrationClosedException.class, () -> service.enroll(second,3));
-        var late = new EnrollmentService(new CourseLockRegistry(),queue,dao,db,
+        var late = new EnrollmentService(new CourseLockRegistry(),queue,dao,transactions,
                 Clock.fixed(now.plusHours(49).toInstant(ZoneOffset.UTC),ZoneOffset.UTC));
         assertThrows(RegistrationClosedException.class, () -> late.enroll(student(4),1));
         assertEquals(3,late.cancelEnrollment(second,1).promotedEnrollment().studentId());
@@ -200,7 +200,7 @@ class BusinessIT extends MySqlFixture {
         service.enroll(second,1);
         service.enroll(third,1);
         var restored = new EnrollmentQueueManager();
-        var restarted = new EnrollmentService(new CourseLockRegistry(),restored,new EnrollmentDAO(),db,clock);
+        var restarted = new EnrollmentService(new CourseLockRegistry(),restored,new EnrollmentDAO(),transactions,clock);
         restarted.restoreCourseState(1);
         assertEquals(queue.snapshot(1),restored.snapshot(1));
         assertEquals(queue.getAvailableSeats(1),restored.getAvailableSeats(1));

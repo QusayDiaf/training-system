@@ -8,6 +8,8 @@
 
 ## الملفات المعدلة
 
+> يصف هذا القسم التنفيذ وقت المرحلة الأولى. انتقل الاتصال لاحقاً إلى `server.database.DatabaseConnection`، وإدارة المعاملات إلى `JdbcTransactionRunner`، وتنفيذ الاستعلامات إلى `JdbcHelper`. يوضح [عقد الخدمات](backend-service-contract.md#فصل-jdbc-عن-استعلامات-المشروع) توزيع المسؤوليات الحالي.
+
 - pom.xml يضيف Connector/J 9.7.0 وJUnit Jupiter 6.0.3 وSurefire وFailsafe مع ملف التشغيل mysql-it. بقي الإصدار 21.
 - تحت src/main/java/server/entity أصبحت حقول User.java وStudent.java وInstructor.java وEnrollment.java نهائية مع فحص المعرّفات والأطوال والمراجع والدرجة عند البناء. يقبل التخصص والدرجة NULL. لا يُقرّب الكود درجة زائدة الدقة.
 - تحت src/main/java/server/dao نُفذت الملفات الأربعة الفارغة. يفتح DatabaseConnection.java اتصالاً مستقلاً لكل معاملة بمستوى READ_COMMITTED، ويعيده من unwrap ويدير commit وrollback وإغلاق الموارد. يستخدم UserDAO.java ربطاً يسارياً للصفات الثلاث ويدعم قراءة ملفات الطالب والمدرب. يحول CourseDAO.java النوعين ويقرأ الكشف والمتطلبات واسم المدرب ويعد ENROLLED فقط. ينفذ EnrollmentDAO.java أقفال الكورس والتسجيل والتذاكر وصف الإدارة ويحتفظ بوقت التسجيل عند الإلغاء. يعيد تفعيل الصف الملغى بتوقيت جديد ويمسح درجته. جميع القيم المتغيرة في استعلامات البيانات مربوطة عبر PreparedStatement.

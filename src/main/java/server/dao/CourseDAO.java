@@ -1,5 +1,7 @@
 package server.dao;
 
+import server.database.DatabaseConnection;
+import server.database.JdbcTransactionRunner;
 import server.entity.CertificationCourse;
 import server.entity.TechnicalWorkshop;
 import server.entity.TrainingCourse;
@@ -7,7 +9,6 @@ import server.service.CourseService.ManagementRepository;
 import server.service.EnrollmentService.TransactionContext;
 import server.service.EnrollmentService.TransactionRunner;
 import server.exception.ResourceNotFoundException;
-import static server.dao.DatabaseConnection.*;
 import server.service.CourseService.CourseSnapshot;
 import server.service.CourseService.EnrollmentViewRecord;
 
@@ -15,6 +16,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.*;
+
+import static server.database.JdbcHelper.insert;
+import static server.database.JdbcHelper.query;
+import static server.database.JdbcHelper.read;
+import static server.database.JdbcHelper.update;
 
 public final class CourseDAO implements ManagementRepository {
     private static final String COURSES = """
@@ -28,24 +34,26 @@ public final class CourseDAO implements ManagementRepository {
             "SELECT prerequisite_course_id FROM course_prerequisites WHERE course_id=? ORDER BY prerequisite_course_id";
     static final String ADMIN = "SELECT user_id FROM admins WHERE user_id=?";
     private final DatabaseConnection db;
+    private final TransactionRunner transactions;
 
     public CourseDAO(DatabaseConnection db) {
         this.db = Objects.requireNonNull(db);
+        this.transactions = new JdbcTransactionRunner(db);
     }
 
     @Override
     public List<CourseSnapshot> findAllCourses() {
-        return db.read(COURSES + " ORDER BY c.id", CourseDAO::snapshot);
+        return read(db, COURSES + " ORDER BY c.id", CourseDAO::snapshot);
     }
 
     @Override
     public Optional<CourseSnapshot> findCourseById(long courseId) {
-        return db.read(COURSES + " WHERE c.id=?", CourseDAO::snapshot, courseId).stream().findFirst();
+        return read(db, COURSES + " WHERE c.id=?", CourseDAO::snapshot, courseId).stream().findFirst();
     }
 
     @Override
     public Set<Long> findPrerequisiteCourseIds(long courseId) {
-        return new LinkedHashSet<>(db.read(PREREQUISITES, r -> r.getLong(1), courseId));
+        return new LinkedHashSet<>(read(db, PREREQUISITES, r -> r.getLong(1), courseId));
     }
 
     private static final String ROSTER = """
@@ -60,47 +68,47 @@ public final class CourseDAO implements ManagementRepository {
 
     @Override
     public List<EnrollmentViewRecord> findEnrollmentsByCourse(long courseId) {
-        return db.read(ROSTER, CourseDAO::view, courseId);
+        return read(db, ROSTER, CourseDAO::view, courseId);
     }
 
     @Override
     public List<EnrollmentViewRecord> roster(TransactionContext tx, long courseId) {
-        return query(connection(tx), ROSTER, CourseDAO::view, courseId);
+        return query(tx, ROSTER, CourseDAO::view, courseId);
     }
 
     @Override
     public TrainingCourse lockCourseForRead(TransactionContext tx, long courseId) {
-        return query(connection(tx), "SELECT * FROM training_courses WHERE id=? FOR SHARE",
+        return query(tx, "SELECT * FROM training_courses WHERE id=? FOR SHARE",
                 CourseDAO::course, courseId).stream().findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("TrainingCourse", courseId));
     }
 
     @Override
     public TransactionRunner transactions() {
-        return db;
+        return transactions;
     }
 
     @Override
     public boolean isAdmin(TransactionContext tx, long userId) {
-        return !query(connection(tx), ADMIN + " FOR SHARE", r -> r.getLong(1), userId).isEmpty();
+        return !query(tx, ADMIN + " FOR SHARE", r -> r.getLong(1), userId).isEmpty();
     }
 
     @Override
     public boolean ownsInstructor(TransactionContext tx, long userId, long instructorId) {
-        return !query(connection(tx), "SELECT id FROM instructors WHERE id=? AND user_id=? FOR SHARE",
+        return !query(tx, "SELECT id FROM instructors WHERE id=? AND user_id=? FOR SHARE",
                 r -> r.getLong(1), instructorId, userId).isEmpty();
     }
 
     @Override
     public int activeCount(TransactionContext tx, long courseId) {
-        return query(connection(tx), "SELECT COUNT(*) FROM enrolled_trainees WHERE course_id=? AND status='ENROLLED'",
+        return query(tx, "SELECT COUNT(*) FROM enrolled_trainees WHERE course_id=? AND status='ENROLLED'",
                 r -> r.getInt(1), courseId).getFirst();
     }
 
     @Override
     public Map<Long, TrainingCourse> lockCatalog(TransactionContext tx) {
         Map<Long, TrainingCourse> result = new HashMap<>();
-        for (TrainingCourse c : query(connection(tx),
+        for (TrainingCourse c : query(tx,
                 "SELECT * FROM training_courses ORDER BY id FOR UPDATE", CourseDAO::course)) {
             result.put(c.getId(), c);
         }
@@ -110,7 +118,7 @@ public final class CourseDAO implements ManagementRepository {
     @Override
     public Map<Long, Set<Long>> prerequisites(TransactionContext tx) {
         Map<Long, Set<Long>> graph = new HashMap<>();
-        var edges = query(connection(tx), "SELECT course_id, prerequisite_course_id FROM course_prerequisites",
+        var edges = query(tx, "SELECT course_id, prerequisite_course_id FROM course_prerequisites",
                 r -> Map.entry(r.getLong(1), r.getLong(2)));
         for (var edge : edges) graph.computeIfAbsent(edge.getKey(), k -> new HashSet<>()).add(edge.getValue());
         return graph;
@@ -142,7 +150,7 @@ public final class CourseDAO implements ManagementRepository {
 
     @Override
     public boolean isAdmin(long userId) {
-        return !db.read(ADMIN, r -> r.getLong(1), userId).isEmpty();
+        return !read(db, ADMIN, r -> r.getLong(1), userId).isEmpty();
     }
 
     private static CourseSnapshot snapshot(ResultSet r) throws SQLException {

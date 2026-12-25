@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import server.concurrency.CourseLockRegistry;
 import server.concurrency.EnrollmentQueueManager;
+import server.database.JdbcHelper;
 import server.entity.TechnicalWorkshop;
 import server.exception.*;
 import server.security.SessionContext;
@@ -30,7 +31,7 @@ class ConcurrentMySqlIT extends MySqlFixture {
     }
 
     private EnrollmentService independentService() {
-        return new EnrollmentService(new CourseLockRegistry(),new EnrollmentQueueManager(),dao,db,clock);
+        return new EnrollmentService(new CourseLockRegistry(),new EnrollmentQueueManager(),dao,transactions,clock);
     }
 
     @Test
@@ -129,7 +130,7 @@ class ConcurrentMySqlIT extends MySqlFixture {
             public Instant instant() { return current.get(); }
         };
         var actor = student(2);
-        var service = new EnrollmentService(new CourseLockRegistry(),queue,dao,db,mutable);
+        var service = new EnrollmentService(new CourseLockRegistry(),queue,dao,transactions,mutable);
         blockedRequest(service, actor, () -> current.set(clock.instant().plus(Duration.ofDays(1))),
                 RegistrationClosedException.class);
     }
@@ -176,7 +177,7 @@ class ConcurrentMySqlIT extends MySqlFixture {
 
     @Test
     void databaseFailureAfterInsert() {
-        var service = new EnrollmentService(new CourseLockRegistry(),queue,dao,db,clock);
+        var service = new EnrollmentService(new CourseLockRegistry(),queue,dao,transactions,clock);
         service.restoreCourseState(1);
         sql("CREATE TRIGGER reject_insert AFTER INSERT ON enrolled_trainees FOR EACH ROW " +
                 "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='forced insert failure'");
@@ -188,7 +189,7 @@ class ConcurrentMySqlIT extends MySqlFixture {
 
     @Test
     void databaseFailureDuringPromotion() {
-        var service = new EnrollmentService(new CourseLockRegistry(),queue,dao,db,clock);
+        var service = new EnrollmentService(new CourseLockRegistry(),queue,dao,transactions,clock);
         var a = student(2);
         service.enroll(a,1);
         service.enroll(student(3),1);
@@ -212,9 +213,9 @@ class ConcurrentMySqlIT extends MySqlFixture {
             for (int first : List.of(1,2)) {
                 results.add(pool.submit(() -> {
                     try {
-                        return db.executeInTransaction(tx -> {
-                            DatabaseConnection.update(tx,"SET SESSION innodb_lock_wait_timeout=5");
-                            DatabaseConnection.update(tx,"UPDATE training_courses SET capacity=2 WHERE id=?",first);
+                        return transactions.executeInTransaction(tx -> {
+                            JdbcHelper.update(tx,"SET SESSION innodb_lock_wait_timeout=5");
+                            JdbcHelper.update(tx,"UPDATE training_courses SET capacity=2 WHERE id=?",first);
                             try {
                                 barrier.await(4,TimeUnit.SECONDS);
                             } catch (Exception e) {
