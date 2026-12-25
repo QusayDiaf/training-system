@@ -8,7 +8,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * سجل أقفال عادل (Fair ReentrantLock) لكل كورس تدريبي (courseId).
  *
  * ملاحظة عقد الربط مع قاعدة البيانات:
- * - يرتبط مباشرة بجدول training_courses (course_id) بدون دفعات منفصلة.
+ * - يرتبط مباشرة بجدول training_courses (id) بدون دفعات منفصلة.
  */
 public final class CourseLockRegistry {
 
@@ -30,7 +30,12 @@ public final class CourseLockRegistry {
     public <T> T executeWithLock(long courseId, CheckedSupplier<T> action) {
         Objects.requireNonNull(action, "action مطلوب");
         ReentrantLock lock = getLock(courseId);
-        lock.lock();
+        try {
+            lock.lockInterruptibly();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new java.util.concurrent.CancellationException("أُلغي انتظار قفل الكورس.");
+        }
         try {
             return action.get();
         } finally {

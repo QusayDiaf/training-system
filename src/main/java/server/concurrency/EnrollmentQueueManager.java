@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -39,13 +39,10 @@ public final class EnrollmentQueueManager {
     private static final class CourseState {
         final AtomicInteger availableSeats;
         final ConcurrentLinkedQueue<WaitlistTicket> waitlist;
-        final AtomicBoolean initialized = new AtomicBoolean(false);
-        final AtomicBoolean dirty = new AtomicBoolean(false);
 
         CourseState(int initialAvailableSeats, List<WaitlistTicket> orderedTickets) {
-            this.availableSeats = new AtomicInteger(Math.max(0, initialAvailableSeats));
+            this.availableSeats = new AtomicInteger(initialAvailableSeats);
             this.waitlist = new ConcurrentLinkedQueue<>(orderedTickets);
-            this.initialized.set(true);
         }
     }
 
@@ -60,27 +57,32 @@ public final class EnrollmentQueueManager {
         if (availableSeats < 0) {
             throw new IllegalArgumentException("availableSeats لا يمكن أن يكون سالباً.");
         }
-        states.put(courseId, new CourseState(availableSeats, orderedTickets));
+        List<WaitlistTicket> tickets = List.copyOf(orderedTickets);
+        var students = new HashSet<Long>();
+        long previous = 0;
+        for (var ticket : tickets) {
+            if (ticket.courseId() != courseId || ticket.id() <= previous || !students.add(ticket.studentId())) {
+                throw new IllegalArgumentException("ترتيب قائمة الانتظار أو بياناتها غير صالحة.");
+            }
+            previous = ticket.id();
+        }
+        states.put(courseId, new CourseState(availableSeats, tickets));
     }
 
     public boolean needsReload(long courseId) {
-        CourseState state = states.get(courseId);
-        return state == null || !state.initialized.get() || state.dirty.get();
+        return !states.containsKey(courseId);
     }
 
     /**
      * يسم حالة الكورس كغير متزامنة لإعادة تحميلها من قاعدة البيانات في الطلب التالي.
      */
     public void markDirty(long courseId) {
-        CourseState state = states.get(courseId);
-        if (state != null) {
-            state.dirty.set(true);
-        }
+        states.remove(courseId);
     }
 
     public Optional<Integer> getAvailableSeats(long courseId) {
         CourseState state = states.get(courseId);
-        if (state == null || state.dirty.get()) {
+        if (state == null) {
             return Optional.empty();
         }
         return Optional.of(state.availableSeats.get());
@@ -102,7 +104,8 @@ public final class EnrollmentQueueManager {
     public void incrementAvailableSeats(long courseId, int capacity) {
         CourseState state = states.get(courseId);
         if (state != null) {
-            state.availableSeats.updateAndGet(current -> Math.min(capacity, current + 1));
+            if (capacity <= 0) throw new IllegalArgumentException("Invalid capacity");
+            state.availableSeats.updateAndGet(current -> current >= capacity ? capacity : current + 1);
         }
     }
 
@@ -115,11 +118,14 @@ public final class EnrollmentQueueManager {
         if (state == null) {
             throw new IllegalStateException("حالة الكورس غير مهيأة قبل إضافة تذكرة الانتظار: " + courseId);
         }
+        long last = 0;
         for (WaitlistTicket existing : state.waitlist) {
+            last = existing.id();
             if (existing.studentId() == studentId) {
                 return;
             }
         }
+        if (ticketId <= last) throw new IllegalArgumentException("Ticket order must be increasing");
         state.waitlist.offer(new WaitlistTicket(ticketId, courseId, studentId, joinedAt));
     }
 
