@@ -5,11 +5,15 @@ package server.entity;
 
 public class Student {
 
-    private long id;
-    private User user;
-    private String studentNumber;
+    private final long id;
+    private final User user;
+    private final String studentNumber;
 
     public Student(long id, User user, String studentNumber) {
+        if (id <= 0 || user == null || studentNumber == null
+                || studentNumber.codePointCount(0, studentNumber.length()) > 30) {
+            throw new IllegalArgumentException("Invalid student data");
+        }
         this.id = id;
         this.user = user;
         this.studentNumber = studentNumber;

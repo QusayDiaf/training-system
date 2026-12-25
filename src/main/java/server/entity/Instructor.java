@@ -5,11 +5,15 @@ package server.entity;
 
 public class Instructor {
 
-    private long id;
-    private User user;
-    private String specialization;
+    private final long id;
+    private final User user;
+    private final String specialization;
 
     public Instructor(long id, User user, String specialization) {
+        if (id <= 0 || user == null || (specialization != null
+                && specialization.codePointCount(0, specialization.length()) > 120)) {
+            throw new IllegalArgumentException("Invalid instructor data");
+        }
         this.id = id;
         this.user = user;
         this.specialization = specialization;
