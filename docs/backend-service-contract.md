@@ -9,7 +9,7 @@
 | الصلاحيات والأدوار (`admins`) | جدول `admins(user_id PK/FK, granted_at)` مستقل عن `students` و `instructors` | يمكن للحساب الواحد أن يجمع أكثر من صفة (`studentId`, `instructorId`, `isAdmin`). |
 | انتهاء الجلسة | `SessionManager` يفرض `maxLifetime` (ساعتان) و `idleTimeout` (30 دقيقة) | الجلسة الملغاة أو المنتهية تُرفض بـ `UNAUTHORIZED_ACTION`. |
 | النقل عبر TCP | إضافة `Serializable` (`serialVersionUID = 1L`) إلى الـ DTOs الأربعة | متوافق مع Java Object Streams (وقرار JSON/Object Streams النهائي يُحسم مع فريق الشبكة). |
-| ترتيب التزامن | **قفل الكورس ← قراءة الوقت ← فتح المعاملة ← `SELECT ... FOR UPDATE` ← الحفظ ← `commit` ← تحديث الذاكرة ← تحرير القفل** | يمنع تداخل أي طلب ثانٍ لنفس الكورس بين `commit` وتحديث `AtomicInteger` / `ConcurrentLinkedQueue`. |
+| ترتيب التزامن | **قفل الكورس ← فتح المعاملة ← `SELECT ... FOR UPDATE` ← فحص الوقت والصلاحية ← الحفظ ← `commit` ← تحديث الذاكرة ← تحرير القفل** | يمنع تداخل أي طلب ثانٍ لنفس الكورس بين `commit` وتحديث `AtomicInteger` / `ConcurrentLinkedQueue`. |
 
 ---
 
@@ -19,12 +19,12 @@
 | :--- | :--- | :--- |
 | `UnauthorizedActionException` | `UNAUTHORIZED_ACTION` | جلسة مفقودة/منتهية أو صفة غير مخوّلة أو فشل إعادة التحقق من `admins`. |
 | `ResourceNotFoundException` | `RESOURCE_NOT_FOUND` | الكورس أو الطالب أو المستخدم أو التسجيل غير موجود. |
-| `RegistrationClosedException` | `REGISTRATION_CLOSED` | وقت الطلب (بعد اكتساب القفل) خارج نافذة `[registrationStart, registrationEnd)`. |
+| `RegistrationClosedException` | `REGISTRATION_CLOSED` | وقت الطلب (بعد اكتساب قفل صف الكورس في MySQL) خارج نافذة `[registrationStart, registrationEnd)`. |
 | `PrerequisiteMissingException` | `PREREQUISITE_MISSING` | وجود متطلب سابق غير مكتمل (`COMPLETED`) — يحمل `getMissingCourseIds()`. |
 | `TraineeAlreadyEnrolledException` | `STUDENT_ALREADY_ENROLLED` | الطالب لديه سجل بحالة `ENROLLED` أو `COMPLETED` في نفس الكورس (يُسمح بإعادة التسجيل بعد `CANCELLED`). |
 | `CourseCapacityFullException` | `COURSE_CAPACITY_FULL` | امتلاء السعة عند استدعاء `enrollOrThrowWhenFull`. |
-
----
+| `InvalidCourseException` | `INVALID_COURSE` | دورة في المتطلبات أو خفض السعة دون عدد الطلبة النشطين أو دقة زمنية لا يدعمها الحقل. |
+| `DataAccessException` | `DATABASE_ERROR` | خطأ JDBC. يظل السبب على السيرفر، وتُراجع حالة قاعدة البيانات قبل إعادة طلب تعذّر تأكيد حفظه. |
 
 ## 3. عقود التكامل المطلوبة من طبقة الـ DAO (JDBC / MySQL)
 
