@@ -58,7 +58,7 @@ public final class SessionManager {
         String token = generateToken();
         Instant now = clock.instant();
         SessionContext context = new SessionContext(
-                token,
+                this, token,
                 userId,
                 email,
                 studentId,
@@ -66,7 +66,9 @@ public final class SessionManager {
                 isAdmin,
                 now
         );
-        sessions.put(token, new StoredSession(context, now));
+        if (sessions.putIfAbsent(token, new StoredSession(context, now)) != null) {
+            throw new IllegalStateException("Session identifier collision");
+        }
         return context;
     }
 
@@ -77,17 +79,12 @@ public final class SessionManager {
         if (sessionId == null || sessionId.isBlank()) {
             return Optional.empty();
         }
-        StoredSession stored = sessions.get(sessionId);
-        if (stored == null) {
-            return Optional.empty();
-        }
-        Instant now = clock.instant();
-        if (isExpired(stored, now)) {
-            sessions.remove(sessionId, stored);
-            return Optional.empty();
-        }
-        sessions.replace(sessionId, stored, new StoredSession(stored.context(), now));
-        return Optional.of(stored.context());
+        StoredSession active = sessions.computeIfPresent(sessionId, (key, stored) -> {
+            Instant now = clock.instant();
+            if (isExpired(stored, now)) return null;
+            return new StoredSession(stored.context(), now);
+        });
+        return Optional.ofNullable(active).map(StoredSession::context);
     }
 
     /**
@@ -113,15 +110,12 @@ public final class SessionManager {
      */
     public int cleanupExpiredSessions() {
         Instant now = clock.instant();
-        int[] removed = {0};
-        sessions.entrySet().removeIf(entry -> {
-            if (isExpired(entry.getValue(), now)) {
-                removed[0]++;
-                return true;
-            }
-            return false;
-        });
-        return removed[0];
+        int removed = 0;
+        for (var entry : sessions.entrySet()) {
+            StoredSession session = entry.getValue();
+            if (isExpired(session, now) && sessions.remove(entry.getKey(), session)) removed++;
+        }
+        return removed;
     }
 
     public int activeSessionCount() {

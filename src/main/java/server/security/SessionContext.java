@@ -1,5 +1,6 @@
 package server.security;
 
+import server.exception.UnauthorizedActionException;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -15,17 +16,26 @@ import java.util.Objects;
  * - قيمة isAdmin هنا للعرض الأولي فقط؛ يجب إعادة التحقق من جدول admins على السيرفر
  *   عند تنفيذ أي عملية إدارية حساسة.
  */
-public record SessionContext(
-        String sessionId,
-        long userId,
-        String email,
-        Long studentId,
-        Long instructorId,
-        boolean isAdmin,
-        Instant createdAt
-) {
+public final class SessionContext {
+    private final SessionManager issuer;
+    private final String sessionId;
+    private final long userId;
+    private final String email;
+    private final Long studentId;
+    private final Long instructorId;
+    private final boolean isAdmin;
+    private final Instant createdAt;
 
-    public SessionContext {
+    SessionContext(SessionManager issuer, String sessionId, long userId, String email,
+                   Long studentId, Long instructorId, boolean isAdmin, Instant createdAt) {
+        this.issuer = Objects.requireNonNull(issuer);
+        this.sessionId = sessionId;
+        this.userId = userId;
+        this.email = email;
+        this.studentId = studentId;
+        this.instructorId = instructorId;
+        this.isAdmin = isAdmin;
+        this.createdAt = createdAt;
         if (sessionId == null || sessionId.isBlank()) {
             throw new IllegalArgumentException("sessionId مطلوب.");
         }
@@ -44,6 +54,20 @@ public record SessionContext(
         Objects.requireNonNull(createdAt, "createdAt مطلوب.");
     }
 
+    public String sessionId() { return sessionId; }
+    public long userId() { return userId; }
+    public String email() { return email; }
+    public Long studentId() { return studentId; }
+    public Long instructorId() { return instructorId; }
+    public boolean isAdmin() { return isAdmin; }
+    public Instant createdAt() { return createdAt; }
+
+    public static void requireActive(SessionContext session) {
+        if (session == null || session.issuer.requireSession(session.sessionId) != session) {
+            throw new UnauthorizedActionException("الجلسة غير صالحة.");
+        }
+    }
+
     public boolean isStudent() {
         return studentId != null;
     }
@@ -54,14 +78,14 @@ public record SessionContext(
 
     public long requireStudentId() {
         if (studentId == null) {
-            throw new IllegalStateException("المستخدم الحالي لا يملك ملف طالب.");
+            throw new UnauthorizedActionException("المستخدم الحالي لا يملك ملف طالب.");
         }
         return studentId;
     }
 
     public long requireInstructorId() {
         if (instructorId == null) {
-            throw new IllegalStateException("المستخدم الحالي لا يملك ملف أستاذ.");
+            throw new UnauthorizedActionException("المستخدم الحالي لا يملك ملف أستاذ.");
         }
         return instructorId;
     }

@@ -1,5 +1,6 @@
 package server.service;
 
+import at.favre.lib.crypto.bcrypt.BCrypt;
 import server.entity.User;
 import server.exception.ResourceNotFoundException;
 import server.exception.UnauthorizedActionException;
@@ -43,7 +44,7 @@ public class AuthService {
     }
 
     /**
-     * نتيجة تسجيل الدخول الآمنة لإرسالها إلى طبقة الشبكة.
+     * نتيجة داخلية. لا يرسل سياق الجلسة إلى العميل.
      */
     public record LoginResult(
             SessionContext session,
@@ -60,7 +61,7 @@ public class AuthService {
     }
 
     /**
-     * عقد التحقق من كلمة المرور (يُربط بمكتبة موثوقة مثل Argon2id أو BCrypt لاحقاً).
+     * عقد التحقق من كلمة المرور (التنفيذ الافتراضي BCrypt).
      */
     @FunctionalInterface
     public interface PasswordVerifier {
@@ -70,6 +71,16 @@ public class AuthService {
     private final AuthRepository authRepository;
     private final SessionManager sessionManager;
     private final PasswordVerifier passwordVerifier;
+
+    public AuthService(AuthRepository authRepository, SessionManager sessionManager) {
+        this(authRepository, sessionManager, (password, hash) -> {
+            try {
+                return BCrypt.verifyer().verify(password.toCharArray(), hash).verified;
+            } catch (IllegalArgumentException malformed) {
+                return false;
+            }
+        });
+    }
 
     public AuthService(
             AuthRepository authRepository,
@@ -130,6 +141,7 @@ public class AuthService {
         SessionContext session = requireAuthenticated(sessionId);
         User user = authRepository.findUserById(session.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", session.userId()));
+        SessionContext.requireActive(session);
         return UserMapper.toDTO(user);
     }
 }
