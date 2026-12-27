@@ -1,13 +1,14 @@
 package client.network;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
+import shared.protocol.Request;
+import shared.protocol.Response;
+
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
+import java.io.ObjectInputFilter;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 
 public class ServerConnection implements AutoCloseable {
 
@@ -16,8 +17,8 @@ public class ServerConnection implements AutoCloseable {
 
     private final Socket socket = new Socket();
 
-    private BufferedReader input;
-    private BufferedWriter output;
+    private ObjectOutputStream output;
+    private ObjectInputStream input;
 
     // Connect to the server
     public void connect() throws IOException {
@@ -28,42 +29,67 @@ public class ServerConnection implements AutoCloseable {
 
         socket.setSoTimeout(10000);
 
-        input = new BufferedReader(
-                new InputStreamReader(
-                        socket.getInputStream(),
-                        StandardCharsets.UTF_8
+        output = new ObjectOutputStream(
+                socket.getOutputStream()
+        );
+
+        output.flush();
+
+        input = new ObjectInputStream(
+                socket.getInputStream()
+        );
+
+        input.setObjectInputFilter(
+                ObjectInputFilter.Config.createFilter(
+                        "maxdepth=10;maxarray=1000;"
+                        + "maxbytes=1048576;"
+                        + "shared.protocol.Response;"
+                        + "java.lang.String;"
+                        + "!*"
                 )
         );
 
-        output = new BufferedWriter(
-                new OutputStreamWriter(
-                        socket.getOutputStream(),
-                        StandardCharsets.UTF_8
-                )
+        System.out.println(
+                "Connected to server successfully!"
         );
-
-        System.out.println("Connected to server successfully!");
     }
 
-    // Send a message and receive a response
-    public String sendMessage(String message)
-            throws IOException {
+    // Send a request and receive a response
+    public synchronized Response sendRequest(
+            Request request) throws IOException {
 
         if (!isConnected()) {
             throw new IOException("Not connected to server");
         }
 
-        output.write(message);
-        output.newLine();
-        output.flush();
-
-        String response = input.readLine();
-
-        if (response == null) {
-            throw new IOException("Server closed the connection");
+        if (request == null || request.getAction() == null) {
+            throw new IllegalArgumentException(
+                    "Request and action are required"
+            );
         }
 
-        return response;
+        try {
+
+            output.writeObject(request);
+            output.reset();
+            output.flush();
+
+            Object received = input.readObject();
+
+            if (received instanceof Response response) {
+                return response;
+            }
+
+            throw new IOException(
+                    "Invalid response from server"
+            );
+
+        } catch (ClassNotFoundException e) {
+
+            throw new IOException(
+                    "Unknown response type", e
+            );
+        }
     }
 
     // Check connection state

@@ -1,17 +1,20 @@
 package server.network;
 
-import java.io.BufferedReader;
+import shared.protocol.Action;
+import shared.protocol.Request;
+import shared.protocol.Response;
+
+import java.io.EOFException;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
+import java.io.ObjectInputFilter;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 
 public class ClientHandler implements Runnable {
 
     private final Socket clientSocket;
 
-    // Constructor
     public ClientHandler(Socket clientSocket) {
         this.clientSocket = clientSocket;
     }
@@ -22,44 +25,65 @@ public class ClientHandler implements Runnable {
         String clientAddress =
                 clientSocket.getRemoteSocketAddress().toString();
 
+        System.out.println("Client connected: "
+                + clientAddress);
+
+        System.out.println("Thread: "
+                + Thread.currentThread().getName());
+
         try (Socket socket = clientSocket;
+             ObjectOutputStream output =
+                     new ObjectOutputStream(
+                             socket.getOutputStream())) {
 
-             BufferedReader input = new BufferedReader(
-                     new InputStreamReader(
-                             socket.getInputStream(),
-                             StandardCharsets.UTF_8));
+            output.flush();
 
-             PrintWriter output = new PrintWriter(
-                     socket.getOutputStream(),
-                     true,
-                     StandardCharsets.UTF_8)) {
+            try (ObjectInputStream input =
+                         new ObjectInputStream(
+                                 socket.getInputStream())) {
 
-            System.out.println("Client connected: "
-                    + clientAddress);
+                input.setObjectInputFilter(
+                        ObjectInputFilter.Config.createFilter(
+                                "maxdepth=10;maxarray=1000;"
+                                + "maxbytes=1048576;"
+                                + "shared.protocol.Request;"
+                                + "shared.protocol.Action;"
+                                + "java.lang.Enum;"
+                                + "java.lang.Long;"
+                                + "java.lang.Number;"
+                                + "java.lang.String;"
+                                + "!*"
+                        )
+                );
 
-            System.out.println("Thread: "
-                    + Thread.currentThread().getName());
+                while (true) {
 
-            String message;
+                    Object object = input.readObject();
 
-            while ((message = input.readLine()) != null) {
+                    if (!(object instanceof Request request)) {
+                        break;
+                    }
 
-                if (message.equalsIgnoreCase("PING")) {
+                    System.out.println("Received action: "
+                            + request.getAction());
 
-                    output.println("PONG");
+                    Response response = handleRequest(request);
 
-                } else if (message.equalsIgnoreCase("EXIT")) {
+                    output.writeObject(response);
+                    output.reset();
+                    output.flush();
 
-                    output.println("Goodbye");
-                    break;
-
-                } else {
-
-                    output.println("Unknown command");
+                    if (request.getAction() == Action.LOGOUT) {
+                        break;
+                    }
                 }
             }
 
-        } catch (IOException e) {
+        } catch (EOFException e) {
+
+            System.out.println("Client closed connection.");
+
+        } catch (IOException | ClassNotFoundException e) {
 
             System.err.println("Client error: "
                     + e.getMessage());
@@ -69,5 +93,34 @@ public class ClientHandler implements Runnable {
             System.out.println("Client disconnected: "
                     + clientAddress);
         }
+    }
+
+    private Response handleRequest(Request request) {
+
+        if (request.getAction() == null) {
+
+            return Response.failure(
+                    "INVALID_REQUEST",
+                    "Action is required"
+            );
+        }
+
+        return switch (request.getAction()) {
+
+            case GET_COURSES -> Response.success(
+                    "Test request received successfully",
+                    "GET_COURSES"
+            );
+
+            case LOGOUT -> Response.success(
+                    "Connection closing",
+                    null
+            );
+
+            default -> Response.failure(
+                    "NOT_IMPLEMENTED",
+                    "Action not implemented yet"
+            );
+        };
     }
 }
