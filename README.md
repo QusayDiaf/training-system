@@ -404,7 +404,7 @@ mvn -q compile exec:java "-Dexec.args=--manual"
 | Custom Exceptions | مكتمل | 8 استثناءات خاصة |
 | Logging | مكتمل | Java Logging إلى ملف |
 | ملف SQL | مكتمل | `database/schema.sql` |
-| UML Class Diagram | يحتاج تحديثًا | صفحتا الشبكة والواجهات رُسمتا قبل كتابة الكود |
+| UML Class Diagram | مكتمل | 8 صفحات في `docs/uml`، مطابقة للكود الحالي |
 | ملف JAR | مكتمل | `training-server.jar` و`training-client.jar`، ويعملان بـ `java -jar` |
 
 ## القيود الحالية
