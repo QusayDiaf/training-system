@@ -110,22 +110,22 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="c34" value="دليل الألوان والرموز" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontStyle=1;fontSize=14;align=right;" vertex="1" parent="1">
-          <mxGeometry x="1290" y="70" width="330" height="24" as="geometry" />
+          <mxGeometry x="1290" y="70" width="400" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="c35" value="العضو 1: Database + JDBC + DAO" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
-          <mxGeometry x="1290" y="100" width="330" height="30" as="geometry" />
+        <mxCell id="c35" value="Qusay Diaf: Database + JDBC + DAO" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="1290" y="100" width="400" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c36" value="العضو 2: OOP + Business Logic + Concurrency" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="1290" y="136" width="330" height="30" as="geometry" />
+        <mxCell id="c36" value="Muhammad Sax: OOP + Business Logic + Concurrency" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1290" y="136" width="400" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c37" value="العضو 3: TCP + Protocol + Logging" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
-          <mxGeometry x="1290" y="172" width="330" height="30" as="geometry" />
+        <mxCell id="c37" value="Qusay Elmoghraby: TCP + Protocol + Logging" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1290" y="172" width="400" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c38" value="العضو 4: Swing GUI + Controllers + Integration" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
-          <mxGeometry x="1290" y="208" width="330" height="30" as="geometry" />
+        <mxCell id="c38" value="Mohamed Almezwghi: Swing GUI + Controllers + Integration" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="1290" y="208" width="400" height="30" as="geometry" />
         </mxCell>
         <mxCell id="c39" value="رمادي = كلاس معرّف في صفحة أخرى أو من Java" style="html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
-          <mxGeometry x="1290" y="244" width="330" height="30" as="geometry" />
+          <mxGeometry x="1290" y="244" width="400" height="30" as="geometry" />
         </mxCell>
         <mxCell id="lg0" style="html=0;strokeColor=#444444;endArrow=block;endFill=0;endSize=14;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
@@ -178,12 +178,12 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="p1" name="2 العضو 1 - Database &amp; DAO">
+  <diagram id="p1" name="2 Qusay Diaf - Database &amp; DAO">
     <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="العضو 1 | Database + JDBC + DAO" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Qusay Diaf | Database + JDBC + DAO" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="CourseSnapshot" value="«record»&#10;CourseSnapshot" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
@@ -452,12 +452,12 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="p2" name="3 العضو 2 - Domain Model">
+  <diagram id="p2" name="3 Muhammad Sax - Domain Model">
     <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="العضو 2 | OOP &amp; Inheritance – server.entity" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Muhammad Sax | OOP &amp; Inheritance – server.entity" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="Student" value="Student" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
@@ -601,12 +601,12 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="p3" name="4 العضو 2 - DTO &amp; Mapper">
+  <diagram id="p3" name="4 Muhammad Sax - DTO &amp; Mapper">
     <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="العضو 2 | shared.dto + server.mapper" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Muhammad Sax | shared.dto + server.mapper" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="Student" value="«server.entity»&#10;Student" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#f5f5f5;strokeColor=#999999;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
@@ -760,12 +760,12 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="p4" name="5 العضو 2 - Business &amp; Concurrency">
+  <diagram id="p4" name="5 Muhammad Sax - Business &amp; Concurrency">
     <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="العضو 2 | Business Logic + Security + Concurrency" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Muhammad Sax | Business Logic + Security + Concurrency" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="AuthRepository" value="«interface»&#10;AuthRepository" style="swimlane;html=0;fontStyle=3;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#f5f5f5;strokeColor=#999999;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
@@ -974,12 +974,12 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="p5" name="6 العضو 2 - Exceptions">
+  <diagram id="p5" name="6 Muhammad Sax - Exceptions">
     <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="العضو 2 | Custom Exceptions – server.exception" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Muhammad Sax | Custom Exceptions – server.exception" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="RuntimeException" value="«java.lang»&#10;RuntimeException" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#f5f5f5;strokeColor=#999999;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
@@ -1113,12 +1113,12 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="p6" name="7 العضو 3 - TCP &amp; Protocol">
+  <diagram id="p6" name="7 Qusay Elmoghraby - TCP &amp; Protocol">
     <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="العضو 3 | TCP Server + Client + Protocol + Logging" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Qusay Elmoghraby | TCP Server + Client + Protocol + Logging" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="c2" value="Client" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontStyle=1;fontSize=14;align=left;" vertex="1" parent="1">
@@ -1417,12 +1417,12 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="p7" name="8 العضو 4 - Swing GUI">
+  <diagram id="p7" name="8 Mohamed Almezwghi - Swing GUI">
     <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="العضو 4 | Swing GUI + Controllers + Integration" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Mohamed Almezwghi | Swing GUI + Controllers + Integration" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="ClientMain" value="ClientMain" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">

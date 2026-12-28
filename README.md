@@ -441,9 +441,9 @@ mvn -q compile exec:java "-Dexec.args=--manual"
 
 | العضو | الرقم الجامعي | المسؤولية |
 |---|---|---|
-| العضو 1 | — | Database وJDBC وDAO |
-| العضو 2 | — | OOP وBusiness Logic وConcurrency |
-| العضو 3 | — | TCP Server وClient وProtocol وLogging |
-| العضو 4 | — | Swing GUI وControllers وIntegration |
+| Qusay Diaf | — | Database وJDBC وDAO |
+| Muhammad Sax | — | OOP وBusiness Logic وConcurrency |
+| Qusay Elmoghraby | — | TCP Server وClient وProtocol وLogging |
+| Mohamed Almezwghi | — | Swing GUI وControllers وIntegration |
 
 </div>
