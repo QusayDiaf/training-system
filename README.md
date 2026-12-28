@@ -189,12 +189,19 @@ INSERT INTO course_prerequisites (course_id, prerequisite_course_id) VALUES (2, 
 </div>
 
 ```sh
-mvn package dependency:copy-dependencies
+mvn package
 ```
 
 <div dir="rtl">
 
-ينتج الملف `target/training-system-1.0-SNAPSHOT.jar`، وتوضع المكتبات في `target/dependency`.
+ينتج البناء ملفين قابلين للتشغيل، ولا يحتاج أي منهما إلى ملفات مكتبات إضافية:
+
+| الملف | الغرض |
+|---|---|
+| `target/training-server.jar` | الخادم، ومعه مكتبتا MySQL وBCrypt |
+| `target/training-client.jar` | واجهة المستخدم |
+
+يمكن نسخ الملفين إلى أي مجلد. يلزم وجود Java 21 أو أحدث على الجهاز، ويحتاج الخادم إلى MySQL.
 
 ### 5. تشغيل الخادم
 
@@ -214,7 +221,7 @@ mvn package dependency:copy-dependencies
 $env:TRAINING_DB_URL = "jdbc:mysql://127.0.0.1:3306/training_system"
 $env:TRAINING_DB_USER = "root"
 $env:TRAINING_DB_PASSWORD = "your-password"
-java -cp "target/training-system-1.0-SNAPSHOT.jar;target/dependency/*" server.network.Server
+java -jar target/training-server.jar
 ```
 
 <div dir="rtl">
@@ -227,7 +234,7 @@ java -cp "target/training-system-1.0-SNAPSHOT.jar;target/dependency/*" server.ne
 export TRAINING_DB_URL="jdbc:mysql://127.0.0.1:3306/training_system"
 export TRAINING_DB_USER="root"
 export TRAINING_DB_PASSWORD="your-password"
-java -cp "target/training-system-1.0-SNAPSHOT.jar:target/dependency/*" server.network.Server
+java -jar target/training-server.jar
 ```
 
 <div dir="rtl">
@@ -238,22 +245,10 @@ java -cp "target/training-system-1.0-SNAPSHOT.jar:target/dependency/*" server.ne
 
 افتح نافذة طرفية جديدة لكل عميل. لا يحتاج العميل إلى متغيرات قاعدة البيانات.
 
-**Windows:**
-
-</div>
-
-```powershell
-java -cp "target/training-system-1.0-SNAPSHOT.jar;target/dependency/*" client.network.NetworkClientMain
-```
-
-<div dir="rtl">
-
-**macOS / Linux:**
-
 </div>
 
 ```sh
-java -cp "target/training-system-1.0-SNAPSHOT.jar:target/dependency/*" client.network.NetworkClientMain
+java -jar target/training-client.jar
 ```
 
 <div dir="rtl">
@@ -410,7 +405,7 @@ mvn -q compile exec:java "-Dexec.args=--manual"
 | Logging | مكتمل | Java Logging إلى ملف |
 | ملف SQL | مكتمل | `database/schema.sql` |
 | UML Class Diagram | يحتاج تحديثًا | صفحتا الشبكة والواجهات رُسمتا قبل كتابة الكود |
-| ملف JAR | جزئي | يعمل بالأوامر الموضحة أعلاه، وليس JAR واحدًا يعمل بـ `java -jar` |
+| ملف JAR | مكتمل | `training-server.jar` و`training-client.jar`، ويعملان بـ `java -jar` |
 
 ## القيود الحالية
 
