@@ -1,5 +1,6 @@
 package server.dao;
 
+import shared.dto.EnrollmentDTO;
 import server.entity.Enrollment;
 import server.entity.TrainingCourse;
 import server.exception.ResourceNotFoundException;
@@ -17,6 +18,36 @@ import static server.database.JdbcHelper.query;
 import static server.database.JdbcHelper.update;
 
 public final class EnrollmentDAO implements AcademicRepository {
+    /** One snapshot. A new queue ticket supersedes a previous cancellation. */
+    static List<EnrollmentDTO> records(TransactionContext tx, boolean byCourse, long id) {
+        String column = byCourse ? "course_id" : "student_id";
+        String sql = """
+                SELECT x.course_id,c.title,x.student_id,CONCAT(u.first_name,' ',u.last_name) AS student_name,
+                       x.status,x.enrolled_at,x.final_score
+                FROM (
+                    SELECT e.course_id,e.student_id,e.status,e.enrolled_at,e.final_score
+                    FROM enrolled_trainees e
+                    WHERE e.%1$s=? AND NOT EXISTS (
+                        SELECT 1 FROM waitlist_entries w
+                        WHERE w.course_id=e.course_id AND w.student_id=e.student_id)
+                    UNION ALL
+                    SELECT w.course_id,w.student_id,'WAITLISTED',w.joined_at,NULL
+                    FROM waitlist_entries w WHERE w.%1$s=?
+                ) x
+                JOIN training_courses c ON c.id=x.course_id
+                JOIN students s ON s.id=x.student_id
+                JOIN users u ON u.id=s.user_id
+                ORDER BY x.course_id,x.student_id
+                """.formatted(column);
+        return query(tx,sql,r -> new EnrollmentDTO(r.getLong("course_id"),r.getString("title"),
+                r.getLong("student_id"),r.getString("student_name"),r.getString("status"),
+                r.getObject("enrolled_at",LocalDateTime.class),r.getBigDecimal("final_score")),id,id);
+    }
+
+    public List<EnrollmentDTO> forStudent(TransactionContext tx, long studentId) {
+        return records(tx,false,studentId);
+    }
+
     private static final String WAITLIST = """
             SELECT w.*, CONCAT(u.first_name,' ',u.last_name) AS student_name
             FROM waitlist_entries w JOIN students s ON s.id=w.student_id

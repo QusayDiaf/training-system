@@ -1,6 +1,7 @@
 package server.dao;
 
 import server.database.DatabaseConnection;
+import shared.dto.EnrollmentDTO;
 import server.database.JdbcTransactionRunner;
 import server.entity.CertificationCourse;
 import server.entity.TechnicalWorkshop;
@@ -72,8 +73,8 @@ public final class CourseDAO implements ManagementRepository {
     }
 
     @Override
-    public List<EnrollmentViewRecord> roster(TransactionContext tx, long courseId) {
-        return query(tx, ROSTER, CourseDAO::view, courseId);
+    public List<EnrollmentDTO> roster(TransactionContext tx, long courseId) {
+        return EnrollmentDAO.records(tx,true,courseId);
     }
 
     @Override

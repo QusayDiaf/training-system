@@ -88,7 +88,7 @@ public class CourseService {
         boolean ownsInstructor(TransactionContext tx, long userId, long instructorId);
         int activeCount(TransactionContext tx, long courseId);
         long save(TransactionContext tx, TrainingCourse course, Set<Long> required);
-        List<EnrollmentViewRecord> roster(TransactionContext tx, long courseId);
+        List<EnrollmentDTO> roster(TransactionContext tx, long courseId);
         TrainingCourse lockCourseForRead(TransactionContext tx, long courseId);
     }
 
@@ -171,8 +171,7 @@ public class CourseService {
                 }
                 var rows = db.roster(tx, courseId);
                 SessionContext.requireActive(session);
-                return rows.stream().map(row -> EnrollmentMapper.toDTO(
-                        row.enrollment(), course.getTitle(), row.studentName())).toList();
+                return rows;
             });
         }
 
