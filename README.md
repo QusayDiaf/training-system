@@ -369,7 +369,7 @@ java -jar target/training-server.jar
 |---|---|---|
 | Qusay Diaf | قصي محمد ضياف | Database وJDBC وDAO |
 | Muhammad Sax | محمد رمضان السعداوي | OOP وBusiness Logic وConcurrency |
-| Qusay Elmoghraby | قصي محمد المغربي | TCP Server وClient وProtocol وLogging |
-| Mohamed Almezwghi | محمد صالح علي الموزغي | Swing GUI وControllers وIntegration |
+| Qusay Elmoghraby | قصي محمد المغربي | TCP Server وClient وProtocol وLogging وControllers وIntegration |
+| Mohamed Almezwghi | محمد صالح علي الموزغي | Swing GUI |
 
 </div>

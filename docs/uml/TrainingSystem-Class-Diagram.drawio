@@ -11,7 +11,7 @@
         <mxCell id="client.view" value="client.view&#10;LoginView, MainView, Page,&#10;6 page views, Shell, Ui" style="shape=folder;html=0;tabWidth=70;tabHeight=14;tabPosition=left;whiteSpace=wrap;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="40" y="70" width="230" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="client.controller" value="client.controller&#10;AppController, TrainingGateway,&#10;AppException" style="shape=folder;html=0;tabWidth=70;tabHeight=14;tabPosition=left;whiteSpace=wrap;fontSize=12;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="client.controller" value="client.controller&#10;AppController, TrainingGateway,&#10;AppException" style="shape=folder;html=0;tabWidth=70;tabHeight=14;tabPosition=left;whiteSpace=wrap;fontSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="40" y="210" width="230" height="90" as="geometry" />
         </mxCell>
         <mxCell id="client.network" value="client.network&#10;NetworkClientMain,&#10;ServerConnection" style="shape=folder;html=0;tabWidth=70;tabHeight=14;tabPosition=left;whiteSpace=wrap;fontSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#000000;" vertex="1" parent="1">
@@ -118,10 +118,10 @@
         <mxCell id="c36" value="Muhammad Sax: OOP + Business Logic + Concurrency" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="1290" y="136" width="400" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c37" value="Qusay Elmoghraby: TCP + Protocol + Logging" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+        <mxCell id="c37" value="Qusay Elmoghraby: TCP + Protocol + Logging + Controllers + Integration" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
           <mxGeometry x="1290" y="172" width="400" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="c38" value="Mohamed Almezwghi: Swing GUI + Controllers + Integration" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+        <mxCell id="c38" value="Mohamed Almezwghi: Swing GUI" style="rounded=0;html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
           <mxGeometry x="1290" y="208" width="400" height="30" as="geometry" />
         </mxCell>
         <mxCell id="c39" value="رمادي = كلاس معرّف في صفحة أخرى أو من Java" style="html=0;whiteSpace=wrap;fontSize=12;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#999999;" vertex="1" parent="1">
@@ -1118,7 +1118,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="Qusay Elmoghraby | TCP Server + Client + Protocol + Logging" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Qusay Elmoghraby | TCP Server + Client + Protocol + Logging + Controllers + Integration" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="c2" value="Client" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontStyle=1;fontSize=14;align=left;" vertex="1" parent="1">
@@ -1422,7 +1422,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="c1" value="Mohamed Almezwghi | Swing GUI + Controllers + Integration" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
+        <mxCell id="c1" value="Mohamed Almezwghi | Swing GUI" style="text;html=0;verticalAlign=middle;whiteSpace=wrap;fontSize=20;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1000" height="34" as="geometry" />
         </mxCell>
         <mxCell id="ClientMain" value="ClientMain" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
@@ -1440,19 +1440,19 @@
         <mxCell id="JPanel" value="«javax.swing»&#10;JPanel" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#f5f5f5;strokeColor=#999999;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="1270" y="70" width="190" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="TrainingGateway" value="«interface»&#10;TrainingGateway" style="swimlane;html=0;fontStyle=3;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="TrainingGateway" value="«interface»&#10;TrainingGateway" style="swimlane;html=0;fontStyle=3;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="40" y="230" width="350" height="275" as="geometry" />
         </mxCell>
         <mxCell id="c8" value="+ registerStudent(data, password): void&#10;+ login(email, password): Account&#10;+ logout(): void&#10;+ courses(): List&lt;CourseDTO&gt;&#10;+ prerequisites(courseId): List&lt;Long&gt;&#10;+ myEnrollments(): List&lt;EnrollmentDTO&gt;&#10;+ waitlistPosition(courseId): int&#10;+ enroll(courseId): String&#10;+ cancel(courseId): void&#10;+ roster(courseId): List&lt;EnrollmentDTO&gt;&#10;+ grade(courseId, studentId, score): void&#10;+ complete(courseId, studentId): void&#10;+ removeStudent(courseId, studentId): void&#10;+ saveCourse(course, prerequisites): void&#10;+ users(): List&lt;Account&gt;&#10;+ changeRoles(userId, roles: Set&lt;Role&gt;): void" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;fontSize=11;fontColor=#000000;" vertex="1" parent="TrainingGateway">
           <mxGeometry x="0" y="42" width="350" height="233" as="geometry" />
         </mxCell>
-        <mxCell id="AppController" value="AppController" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="AppController" value="AppController" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="560" y="250" width="350" height="247" as="geometry" />
         </mxCell>
         <mxCell id="c10" value="- gateway: TrainingGateway&#10;- frame: JFrame&#10;- login: LoginView&#10;- main: MainView" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;fontSize=11;fontColor=#000000;" vertex="1" parent="AppController">
           <mxGeometry x="0" y="28" width="350" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="c11" value="" style="line;strokeWidth=1;fillColor=none;rotatable=0;strokeColor=#9673a6;" vertex="1" parent="AppController">
+        <mxCell id="c11" value="" style="line;strokeWidth=1;fillColor=none;rotatable=0;strokeColor=#d79b00;" vertex="1" parent="AppController">
           <mxGeometry x="0" y="96" width="350" height="8" as="geometry" />
         </mxCell>
         <mxCell id="c12" value="+ AppController(gateway: TrainingGateway)&#10;+ start(): void&#10;- signIn(email, password): void&#10;- open(me: Account, role: Role): void&#10;- show(view: JPanel): void&#10;+ gateway(): TrainingGateway&#10;+ go(page: String): void&#10;+ run(task, onSuccess): void&#10;- fail(error): void" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;fontSize=11;fontColor=#000000;" vertex="1" parent="AppController">
@@ -1512,13 +1512,13 @@
         <mxCell id="Exception" value="«java.lang»&#10;Exception" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=42;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#f5f5f5;strokeColor=#999999;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="650" y="580" width="170" height="42" as="geometry" />
         </mxCell>
-        <mxCell id="AppException" value="AppException" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
+        <mxCell id="AppException" value="AppException" style="swimlane;html=0;fontStyle=1;fontSize=12;align=center;verticalAlign=middle;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;swimlaneFillColor=#ffffff;fontColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="590" y="670" width="310" height="97" as="geometry" />
         </mxCell>
         <mxCell id="c32" value="+ title: String&#10;+ sessionExpired: boolean" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;fontSize=11;fontColor=#000000;" vertex="1" parent="AppException">
           <mxGeometry x="0" y="28" width="310" height="38" as="geometry" />
         </mxCell>
-        <mxCell id="c33" value="" style="line;strokeWidth=1;fillColor=none;rotatable=0;strokeColor=#9673a6;" vertex="1" parent="AppException">
+        <mxCell id="c33" value="" style="line;strokeWidth=1;fillColor=none;rotatable=0;strokeColor=#d79b00;" vertex="1" parent="AppException">
           <mxGeometry x="0" y="66" width="310" height="8" as="geometry" />
         </mxCell>
         <mxCell id="c34" value="+ AppException(title, message, sessionExpired)" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;fontSize=11;fontColor=#000000;" vertex="1" parent="AppException">
