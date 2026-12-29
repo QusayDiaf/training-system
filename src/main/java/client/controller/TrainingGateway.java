@@ -1,26 +1,36 @@
 package client.controller;
 
 import shared.dto.*;
-import java.util.List;
+import java.util.*;
 
-/** العقد بين الواجهات والسيرفر. ينفذه لاحقاً ServerConnection. */
+/** Client boundary. Profile identifiers are independent of the login identifier. */
 public interface TrainingGateway {
     enum Role { STUDENT, TRAINER, ADMIN }
-    record Account(long id, String fullName, String email, Role role) {}
 
+    record Account(long id, String fullName, String email, Long studentId, Long instructorId, boolean admin) {
+        public Set<Role> roles() {
+            var roles = EnumSet.noneOf(Role.class);
+            if (studentId != null) roles.add(Role.STUDENT);
+            if (instructorId != null) roles.add(Role.TRAINER);
+            if (admin) roles.add(Role.ADMIN);
+            return roles;
+        }
+    }
+
+    void registerStudent(StudentRegistration data, char[] password) throws Exception;
     Account login(String email, String password) throws Exception;
     void logout() throws Exception;
     List<CourseDTO> courses() throws Exception;
     List<Long> prerequisites(long courseId) throws Exception;
     List<EnrollmentDTO> myEnrollments() throws Exception;
     int waitlistPosition(long courseId) throws Exception;
-    String enroll(long courseId) throws Exception;            // ENROLLED أو WAITLISTED
+    String enroll(long courseId) throws Exception;
     void cancel(long courseId) throws Exception;
     List<EnrollmentDTO> roster(long courseId) throws Exception;
     void grade(long courseId, long studentId, double score) throws Exception;
     void complete(long courseId, long studentId) throws Exception;
     void removeStudent(long courseId, long studentId) throws Exception;
-    void saveCourse(CourseDTO course, Long prerequisiteId) throws Exception; // id=0 تعني دورة جديدة
+    void saveCourse(CourseDTO course, Set<Long> prerequisites) throws Exception;
     List<Account> users() throws Exception;
-    void changeRole(long userId, Role role) throws Exception;
+    void changeRoles(long userId, Set<Role> roles) throws Exception;
 }

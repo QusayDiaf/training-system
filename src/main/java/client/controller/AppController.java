@@ -1,5 +1,6 @@
 package client.controller;
 
+import client.controller.TrainingGateway.*;
 import client.view.*;
 import javax.swing.*;
 import java.awt.*;
@@ -9,17 +10,32 @@ import java.util.function.Consumer;
 
 public class AppController implements Shell {
     private final TrainingGateway gateway;
-    private final JFrame frame = new JFrame("نظام التسجيل في الدورات وورش العمل");
-    private final LoginView login = new LoginView(this::signIn);
+    private final JFrame frame = new JFrame(Ui.BRAND + "  |  الدورات وورش العمل");
+    private final LoginView login;
+    private final boolean demo;
     private MainView main;
+    private boolean busy;
 
-    public AppController(TrainingGateway gateway) { this.gateway = gateway; }
+    public AppController(TrainingGateway gateway) {
+        this.gateway = gateway;
+        demo = gateway instanceof MockGateway;
+        login = new LoginView(this,this::signIn,demo);
+    }
 
     public void start() {
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setSize(920, 620);
+        Dimension screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().getSize();
+        frame.setMinimumSize(new Dimension(Math.min(960,screen.width),Math.min(650,screen.height)));
+        frame.setSize(Math.min(1220,screen.width),Math.min(820,screen.height));
         frame.setLocationRelativeTo(null);
-        frame.getGlassPane().addMouseListener(new java.awt.event.MouseAdapter() {});
+        var glass = new JPanel(new BorderLayout());
+        glass.setOpaque(false);
+        glass.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        glass.addMouseListener(new java.awt.event.MouseAdapter() {});
+        var progress = new JProgressBar();
+        progress.setIndeterminate(true);
+        glass.add(progress,BorderLayout.NORTH);
+        frame.setGlassPane(glass);
         show(login);
         frame.setVisible(true);
     }
@@ -32,58 +48,72 @@ public class AppController implements Shell {
     }
 
     private void signIn(String email, String password) {
-        if (email.isEmpty() || password.isEmpty()) {
-            Ui.dialog(frame, Ui.RED, "بيانات ناقصة", "أدخل البريد وكلمة المرور.", "حسناً");
+        if (email.isBlank() || password.isEmpty()) {
+            Ui.dialog(frame,Ui.DANGER,"بيانات ناقصة","أدخل البريد وكلمة المرور.","حسناً");
             return;
         }
-        run(() -> gateway.login(email, password), this::open);
+        run(() -> gateway.login(email,password),me -> {
+            login.clear();
+            if (me.roles().isEmpty()) {
+                Ui.dialog(frame,Ui.DANGER,"حساب بلا صلاحيات","تواصل مع المشرف لتفعيل حسابك.","حسناً");
+                act(gateway::logout,this::reset);
+                return;
+            }
+            open(me,me.roles().iterator().next());
+        });
     }
 
-    private void open(TrainingGateway.Account me) {
+    private void reset() {
+        main = null;
         login.clear();
-        main = new MainView(me.role(), me.fullName(), () -> act(gateway::logout, () -> show(login)));
-        switch (me.role()) {
-            case STUDENT -> {
-                main.addPage("courses", "الدورات", new CourseView(this));
-                main.addPage("mine", "تسجيلاتي", new EnrollmentView(this));
-            }
-            case TRAINER -> {
-                main.addPage("courses", "دوراتي", new CourseListView(this, me.id(), c -> {}));
-                main.addPage("roster", "الطلاب والدرجات", new RosterView(this, me.id()));
-            }
-            case ADMIN -> {
-                CourseFormView form = new CourseFormView(this);
-                main.addPage("courses", "إدارة الدورات", new CourseListView(this, 0, c -> {
-                    form.edit(c);
-                    main.open("form");
-                }));
-                main.addPage("form", "دورة جديدة", form);
-                main.addPage("roster", "الطلاب المسجلون", new RosterView(this, 0));
-                main.addPage("users", "المستخدمون والصلاحيات", new AdminUsersView(this));
+        show(login);
+    }
+
+    private void open(Account me, Role role) {
+        main = new MainView(me,role,next -> open(me,next),() -> act(gateway::logout,this::reset),demo);
+        main.addPage("home","الرئيسية",new DashboardView(this,me,role));
+        if (role == Role.STUDENT) {
+            main.addPage("courses","استكشف الدورات",new CourseView(this));
+            main.addPage("mine","تسجيلاتي ودرجاتي",new EnrollmentView(this));
+        } else {
+            boolean admin = role == Role.ADMIN;
+            long teacherId = admin ? 0 : me.instructorId();
+            RosterView roster = new RosterView(this,teacherId,me.studentId());
+            CourseFormView form = admin ? new CourseFormView(this) : null;
+            main.addPage("courses",admin ? "إدارة الدورات" : "دوراتي",new CourseListView(this,teacherId,
+                    c -> { roster.select(c.id()); go("roster"); },
+                    admin ? c -> { form.edit(c); go("form"); } : null));
+            main.addPage("roster",admin ? "سجل الطلاب" : "الطلاب والدرجات",roster);
+            if (admin) {
+                main.addPage("form",null,form);
+                main.addPage("users","المستخدمون",new AdminUsersView(this,me.id()));
             }
         }
+        main.addPage("schedule","جدول الدورات",new ScheduleView(this,me,role));
         show(main);
-        main.open("courses");
+        go("home");
     }
 
     public TrainingGateway gateway() { return gateway; }
+    public void go(String page) { if (!busy) main.open(page); }
 
-    public void go(String page) { main.open(page); }
-
-    /** ينفذ الطلب في الخلفية ثم يعرض النتيجة على خيط Swing. */
     public <T> void run(Callable<T> task, Consumer<T> onSuccess) {
-        frame.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        frame.getGlassPane().setVisible(true); // يمنع تكرار الضغط أثناء الانتظار
-        new SwingWorker<T, Void>() {
+        if (busy) return;
+        busy = true;
+        frame.getGlassPane().setVisible(true);
+        var focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        KeyEventDispatcher block = e -> SwingUtilities.getWindowAncestor(e.getComponent()) == frame;
+        focus.addKeyEventDispatcher(block);
+        new SwingWorker<T,Void>() {
             protected T doInBackground() throws Exception { return task.call(); }
-
             protected void done() {
+                busy = false;
+                focus.removeKeyEventDispatcher(block);
                 frame.getGlassPane().setVisible(false);
-                frame.setCursor(Cursor.getDefaultCursor());
                 try {
                     onSuccess.accept(get());
                 } catch (ExecutionException e) {
-                    fail(e.getCause(), () -> AppController.this.run(task, onSuccess));
+                    fail(e.getCause());
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -91,16 +121,15 @@ public class AppController implements Shell {
         }.execute();
     }
 
-    private void fail(Throwable error, Runnable retry) {
+    private void fail(Throwable error) {
         if (error instanceof AppException a) {
-            Color color = a.sessionExpired || a.title.equals("تعذر الدخول") ? Ui.RED : Ui.TEAL;
-            Ui.dialog(frame, color, a.title, a.getMessage(), "حسناً");
-            if (a.sessionExpired) show(login);
+            Ui.dialog(frame,Ui.DANGER,a.title,a.getMessage(),"حسناً");
+            if (a.sessionExpired) reset();
         } else if (error instanceof IOException) {
-            if (Ui.dialog(frame, Ui.RED, "تعذر الاتصال", "لا يمكن الوصول إلى الخادم.", "أعد المحاولة", "إغلاق")) retry.run();
+            Ui.dialog(frame,Ui.DANGER,"تعذّر الاتصال","تحقق من الاتصال وحدّث البيانات قبل تكرار العملية.","حسناً");
         } else {
             error.printStackTrace();
-            Ui.dialog(frame, Ui.RED, "خطأ", "حدث خطأ غير متوقع.", "حسناً");
+            Ui.dialog(frame,Ui.DANGER,"خطأ","حدث خطأ غير متوقع.","حسناً");
         }
     }
 }

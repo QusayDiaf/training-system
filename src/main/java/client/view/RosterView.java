@@ -2,93 +2,132 @@ package client.view;
 
 import shared.dto.*;
 import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
+import static client.view.Ui.*;
 
-/** طلاب دورة: المدرّب يرصد ويكمل، والأدمن يلغي التسجيل. */
 public class RosterView extends Page {
     private final JComboBox<String> course = new JComboBox<>();
-    private final DefaultTableModel model = Ui.model("الطالب", "الحالة", "الدرجة");
-    private final JTable table = Ui.table(model);
-    private final long teacherId; // 0 = الأدمن يرى كل الدورات
+    private final JComboBox<String> filter = new JComboBox<>(new String[]{"جميع الطلاب","مسجّل","في الانتظار","مكتملة","ملغاة"});
+    private final DataTable table = new DataTable("الطالب","رقم الملف","الحالة","تاريخ الطلب","الدرجة");
+    private final JTextField score = new JTextField(6);
+    private final JButton save = button("حفظ الدرجة",true,this::grade);
+    private final JButton complete = button("تأكيد الإكمال",false,this::complete);
+    private final JButton remove = button("إلغاء الطلب",true,this::remove);
+    private final long teacherId;
+    private final Long ownStudent;
     private List<CourseDTO> courses = List.of();
-    private List<EnrollmentDTO> students = List.of();
+    private List<EnrollmentDTO> students = List.of(),shown = List.of();
     private boolean loading;
+    private long selectedId;
 
-    public RosterView(Shell app, long teacherId) {
-        super(app, teacherId == 0 ? "الطلاب المسجلون" : "الطلاب والدرجات");
+    public RosterView(Shell app,long teacherId,Long ownStudent) {
+        super(app,teacherId == 0 ? "سجل الطلاب" : "الطلاب والدرجات",teacherId == 0 ?
+                "راجع طلبات التسجيل والانتظار لكل دورة" : "اختر الطالب لرصد الدرجة أو تأكيد إكمال الدورة");
         this.teacherId = teacherId;
-        JPanel center = new JPanel(new BorderLayout(0, 8));
-        center.setOpaque(false);
-        center.add(course, BorderLayout.NORTH);
-        center.add(new JScrollPane(table));
-        add(center);
-        course.addActionListener(e -> { if (!loading) load(); });
-        if (teacherId == 0) {
-            add(Ui.row(Ui.button("ألغِ تسجيل الطالب", true, this::remove)), BorderLayout.SOUTH);
-        } else {
-            JTextField score = new JTextField(6);
-            add(Ui.row(new JLabel("الدرجة"), score, Ui.button("احفظ الدرجة", true, () -> grade(score.getText())),
-                    Ui.button("أكمل الدورة", false, this::complete)), BorderLayout.SOUTH);
-        }
+        this.ownStudent = ownStudent;
+        refreshButton();
+        var box = card(new BorderLayout(0,16),16);
+        box.add(split(course,filter),BorderLayout.NORTH);
+        table.widths(180,100,120,150,90);
+        box.add(table);
+        paintButton(remove,LATTE,DANGER);
+        score.addActionListener(e -> save.doClick());
+        box.add(teacherId == 0 ? row(remove) : row(note("الدرجة من 100"),score,save,complete),BorderLayout.SOUTH);
+        add(box);
+        course.addActionListener(e -> {
+            if (loading || course.getSelectedIndex() < 0) return;
+            selectedId = courses.get(course.getSelectedIndex()).id();
+            load();
+        });
+        filter.addActionListener(e -> fill());
+        table.onSelect(this::selection);
+        selection();
+    }
+
+    public void select(long id) {
+        selectedId = id;
+        filter.setSelectedIndex(0);
     }
 
     public void reload() {
-        app.run(() -> app.gateway().courses(), list -> {
-            int keep = Math.max(course.getSelectedIndex(), 0);
+        app.run(() -> app.gateway().courses(),list -> {
             courses = list.stream().filter(c -> teacherId == 0 || c.instructorId() == teacherId).toList();
             loading = true;
             course.removeAllItems();
-            courses.forEach(c -> course.addItem(c.title()));
-            if (!courses.isEmpty()) course.setSelectedIndex(Math.min(keep, courses.size() - 1));
+            for (var c : courses) {
+                course.addItem(c.title() + "    ·    " + "\u200E#" + c.id());
+                if (c.id() == selectedId) course.setSelectedIndex(course.getItemCount()-1);
+            }
             loading = false;
+            selectedId = courses.isEmpty() ? 0 : courses.get(course.getSelectedIndex()).id();
             load();
         });
     }
 
-    private long courseId() { return courses.get(course.getSelectedIndex()).id(); }
+    private void load() { load(null); }
 
-    private void load() {
-        model.setRowCount(0);
+    private void load(Long keepStudent) {
         students = List.of();
-        if (course.getSelectedIndex() < 0) return;
-        long id = courseId();
-        app.run(() -> app.gateway().roster(id), list -> {
+        fill();
+        long id = selectedId;
+        if (id != 0) app.run(() -> app.gateway().roster(id),list -> {
             students = list;
-            model.setRowCount(0);
-            for (EnrollmentDTO e : list) model.addRow(new Object[]{e.studentName(), Labels.status(e.status()),
-                    e.finalScore() == null ? "-" : e.finalScore()});
+            fill();
+            for (int i = 0; i < shown.size(); i++) {
+                if (Objects.equals(shown.get(i).studentId(),keepStudent)) table.select(i);
+            }
         });
     }
 
-    private EnrollmentDTO selected() {
-        int row = table.getSelectedRow();
-        if (row < 0) Ui.dialog(this, Ui.TEAL, "تنبيه", "اختر طالباً من الجدول أولاً.", "حسناً");
-        return row < 0 ? null : students.get(row);
+    private void fill() {
+        shown = students.stream().filter(r -> filter.getSelectedIndex() == 0 ||
+                Labels.status(r.status()).equals(filter.getSelectedItem())).toList();
+        table.fill(shown.stream().map(e -> new Object[]{e.studentName(),e.studentId(),Labels.status(e.status()),
+                Labels.DATE.format(e.enrolledAt()),Labels.score(e)}).toList(),courses.isEmpty() ?
+                "لا توجد دورات" : "لا توجد طلبات مطابقة");
     }
 
-    private void grade(String text) {
-        EnrollmentDTO e = selected();
-        if (e == null) return;
+    private void selection() {
+        var e = table.index() < 0 ? null : shown.get(table.index());
+        boolean active = e != null && e.status().equals("ENROLLED");
+        boolean waiting = e != null && e.status().equals("WAITLISTED");
+        boolean other = e != null && !Objects.equals(ownStudent,e.studentId());
+        save.setEnabled(other && (active || e.status().equals("COMPLETED")));
+        score.setEnabled(save.isEnabled());
+        score.setText(e == null || e.finalScore() == null ? "" : Labels.score(e));
+        complete.setEnabled(other && active);
+        remove.setEnabled(active || waiting);
+        remove.setText(waiting ? "إزالة من الانتظار" : "إلغاء التسجيل");
+    }
+
+    private void grade() {
+        var e = shown.get(table.index());
         try {
-            double value = Double.parseDouble(text.trim());
-            if (!(value >= 0 && value <= 100)) throw new NumberFormatException();
-            app.act(() -> app.gateway().grade(e.courseId(), e.studentId(), value), this::load);
+            var value = new BigDecimal(score.getText().strip().replace('٫','.').replace(',','.'));
+            if (score.getText().toLowerCase(java.util.Locale.ROOT).contains("e") || value.scale() > 2 || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(100)) > 0)
+                throw new NumberFormatException();
+            app.act(() -> app.gateway().grade(e.courseId(),e.studentId(),value.doubleValue()),() -> {
+                dialog(this,SUCCESS,"حُفظت الدرجة",e.studentName() + "    ·    " + value,"حسناً");
+                load(e.studentId());
+            });
         } catch (NumberFormatException ex) {
-            Ui.dialog(this, Ui.RED, "بيانات غير صحيحة", "الدرجة رقم من 0 إلى 100.", "حسناً");
+            dialog(this,DANGER,"درجة غير صحيحة","أدخل رقماً من 0 إلى 100 بمنزلتين عشريتين كحد أقصى.","حسناً");
         }
     }
 
     private void complete() {
-        EnrollmentDTO e = selected();
-        if (e != null && Ui.confirm(this, "تأكيد الإكمال", "تسجيل إكمال " + e.studentName() + " للدورة؟"))
-            app.act(() -> app.gateway().complete(e.courseId(), e.studentId()), this::load);
+        var e = shown.get(table.index());
+        if (confirm(this,"تأكيد الإكمال","هل أكمل " + e.studentName() + " الدورة؟" +
+                (e.finalScore() == null ? " لم تُرصد درجة بعد." : "")))
+            app.act(() -> app.gateway().complete(e.courseId(),e.studentId()),this::load);
     }
 
     private void remove() {
-        EnrollmentDTO e = selected();
-        if (e != null && Ui.confirm(this, "تأكيد الإلغاء", "إلغاء تسجيل " + e.studentName() + "؟"))
-            app.act(() -> app.gateway().removeStudent(e.courseId(), e.studentId()), this::load);
+        var e = shown.get(table.index());
+        if (confirm(this,remove.getText(),"تأكيد إلغاء طلب " + e.studentName() + " في " + e.courseTitle() + "؟"))
+            app.act(() -> app.gateway().removeStudent(e.courseId(),e.studentId()),this::load);
     }
 }
