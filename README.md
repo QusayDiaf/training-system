@@ -13,17 +13,18 @@
 3. [بنية المشروع](#بنية-المشروع)
 4. [التشغيل خطوة بخطوة](#التشغيل-خطوة-بخطوة)
 5. [تجربة النظام](#تجربة-النظام)
-6. [قواعد الأعمال](#قواعد-الأعمال)
-7. [التزامن](#التزامن)
-8. [البروتوكول والأخطاء](#البروتوكول-والأخطاء)
-9. [قاعدة البيانات](#قاعدة-البيانات)
-10. [سجل العمليات](#سجل-العمليات)
-11. [الاختبارات](#الاختبارات)
-12. [مطابقة متطلبات المشروع](#مطابقة-متطلبات-المشروع)
-13. [القيود الحالية](#القيود-الحالية)
-14. [حل المشكلات](#حل-المشكلات)
-15. [الوثائق](#الوثائق)
-16. [فريق العمل](#فريق-العمل)
+6. [واجهات النظام](#واجهات-النظام)
+7. [قواعد الأعمال](#قواعد-الأعمال)
+8. [التزامن](#التزامن)
+9. [البروتوكول والأخطاء](#البروتوكول-والأخطاء)
+10. [قاعدة البيانات](#قاعدة-البيانات)
+11. [سجل العمليات](#سجل-العمليات)
+12. [الاختبارات](#الاختبارات)
+13. [مطابقة متطلبات المشروع](#مطابقة-متطلبات-المشروع)
+14. [القيود الحالية](#القيود-الحالية)
+15. [حل المشكلات](#حل-المشكلات)
+16. [الوثائق](#الوثائق)
+17. [فريق العمل](#فريق-العمل)
 
 ## المزايا
 
@@ -157,6 +158,91 @@ java -jar target/training-server.jar
 2. افتح صفحة «المستخدمون» من [لوحة المشرف](docs/client/admin.png) وحدّد الحساب الذي تريد منحه صفة مدرّب. بعد الحفظ يحتاج المستخدم إلى تسجيل الدخول مجدداً. يمكنه التبديل من قائمة الحساب إذا احتفظ بصفة الطالب.
 3. أنشئ [دورة](docs/client/course-form.png) وحدّد المدرّب والمقاعد والمواعيد بصيغة `2027-01-05 09:00:00`. يمكن اختيار أكثر من متطلب سابق.
 4. يسجّل الطالب من [استكشف الدورات](docs/client/catalog.png) ويتابع حالته ودرجاته من [لوحة الطالب](docs/client/dashboard.png). يرصد المدرّب الدرجة ويؤكد الإكمال من [كشف الطلاب](docs/client/roster.png).
+
+## واجهات النظام
+
+الصور من التطبيق نفسه ببيانات تجريبية. اضغط أي صورة لعرضها بالحجم الكامل.
+
+### الدخول وإنشاء الحساب
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/01-database-connection.png"><img src="docs/screenshots/01-database-connection.png" alt="الاتصال بقاعدة البيانات" width="240"></a><br><b>الاتصال بقاعدة البيانات</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/02-login.png"><img src="docs/screenshots/02-login.png" alt="تسجيل الدخول"></a><br><b>تسجيل الدخول</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/03-signup.png"><img src="docs/screenshots/03-signup.png" alt="إنشاء حساب طالب"></a><br><b>إنشاء حساب طالب</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/04-signup-done.png"><img src="docs/screenshots/04-signup-done.png" alt="نجاح إنشاء الحساب"></a><br><b>نجاح إنشاء الحساب</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/20-account-menu.png"><img src="docs/screenshots/20-account-menu.png" alt="قائمة الحساب والتبديل بين الصفات"></a><br><b>قائمة الحساب والتبديل بين الصفات</b></td>
+</tr>
+</table>
+
+### واجهات الطالب
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/05-student-dashboard.png"><img src="docs/screenshots/05-student-dashboard.png" alt="لوحة الطالب"></a><br><b>لوحة الطالب</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/06-student-catalog.png"><img src="docs/screenshots/06-student-catalog.png" alt="استكشف الدورات"></a><br><b>استكشف الدورات</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/07-student-course-details.png"><img src="docs/screenshots/07-student-course-details.png" alt="تفاصيل الدورة قبل التسجيل"></a><br><b>تفاصيل الدورة قبل التسجيل</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/08-student-enrolled.png"><img src="docs/screenshots/08-student-enrolled.png" alt="نجاح التسجيل"></a><br><b>نجاح التسجيل</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/09-student-waitlist.png"><img src="docs/screenshots/09-student-waitlist.png" alt="الانضمام إلى قائمة الانتظار"></a><br><b>الانضمام إلى قائمة الانتظار</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/10-student-prerequisite.png"><img src="docs/screenshots/10-student-prerequisite.png" alt="منع التسجيل قبل إكمال المتطلب السابق"></a><br><b>منع التسجيل قبل إكمال المتطلب السابق</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/11-student-enrollments.png"><img src="docs/screenshots/11-student-enrollments.png" alt="تسجيلاتي ودرجاتي"></a><br><b>تسجيلاتي ودرجاتي</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/12-student-cancel.png"><img src="docs/screenshots/12-student-cancel.png" alt="تأكيد إلغاء التسجيل"></a><br><b>تأكيد إلغاء التسجيل</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/13-student-schedule.png"><img src="docs/screenshots/13-student-schedule.png" alt="جدول الدورات"></a><br><b>جدول الدورات</b></td>
+</tr>
+</table>
+
+### واجهات المدرّب
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/14-trainer-dashboard.png"><img src="docs/screenshots/14-trainer-dashboard.png" alt="لوحة المدرّب"></a><br><b>لوحة المدرّب</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/15-trainer-courses.png"><img src="docs/screenshots/15-trainer-courses.png" alt="دوراتي"></a><br><b>دوراتي</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/16-trainer-grades.png"><img src="docs/screenshots/16-trainer-grades.png" alt="الطلاب ورصد الدرجات"></a><br><b>الطلاب ورصد الدرجات</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/17-trainer-grade-saved.png"><img src="docs/screenshots/17-trainer-grade-saved.png" alt="حفظ الدرجة"></a><br><b>حفظ الدرجة</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/18-trainer-complete.png"><img src="docs/screenshots/18-trainer-complete.png" alt="تأكيد إكمال الدورة"></a><br><b>تأكيد إكمال الدورة</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/19-trainer-schedule.png"><img src="docs/screenshots/19-trainer-schedule.png" alt="جدول المدرّب"></a><br><b>جدول المدرّب</b></td>
+</tr>
+</table>
+
+### واجهات المشرف
+
+<table>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/21-admin-dashboard.png"><img src="docs/screenshots/21-admin-dashboard.png" alt="لوحة التحكم"></a><br><b>لوحة التحكم</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/22-admin-courses.png"><img src="docs/screenshots/22-admin-courses.png" alt="إدارة الدورات"></a><br><b>إدارة الدورات</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/23-admin-course-new.png"><img src="docs/screenshots/23-admin-course-new.png" alt="إضافة دورة"></a><br><b>إضافة دورة</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/24-admin-course-edit.png"><img src="docs/screenshots/24-admin-course-edit.png" alt="تعديل دورة ومتطلباتها"></a><br><b>تعديل دورة ومتطلباتها</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/25-admin-roster.png"><img src="docs/screenshots/25-admin-roster.png" alt="سجل الطلاب وقائمة الانتظار"></a><br><b>سجل الطلاب وقائمة الانتظار</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/26-admin-users.png"><img src="docs/screenshots/26-admin-users.png" alt="المستخدمون والصلاحيات"></a><br><b>المستخدمون والصلاحيات</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/27-admin-create-trainer.png"><img src="docs/screenshots/27-admin-create-trainer.png" alt="تسجيل مدرّب جديد"></a><br><b>تسجيل مدرّب جديد</b></td>
+<td width="50%" align="center"><a href="docs/screenshots/28-admin-roles.png"><img src="docs/screenshots/28-admin-roles.png" alt="تعديل صلاحيات مستخدم"></a><br><b>تعديل صلاحيات مستخدم</b></td>
+</tr>
+<tr>
+<td width="50%" align="center"><a href="docs/screenshots/29-admin-schedule.png"><img src="docs/screenshots/29-admin-schedule.png" alt="جدول جميع الدورات"></a><br><b>جدول جميع الدورات</b></td>
+</tr>
+</table>
 
 ## قواعد الأعمال
 
