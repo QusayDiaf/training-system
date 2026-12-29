@@ -1,7 +1,7 @@
 package client.view;
 
-import client.controller.AppException;
-import client.controller.StudentRegistration;
+import shared.dto.StudentRegistration;
+import client.controller.TrainingGateway.Role;
 import javax.swing.*;
 import java.awt.*;
 import java.util.Arrays;
@@ -12,12 +12,14 @@ final class RegisterView extends JPanel {
     private final JTextField firstName = new JTextField(), lastName = new JTextField(), email = new JTextField();
     private final JPasswordField password = new JPasswordField(), confirm = new JPasswordField();
     private final JLabel feedback = label("",13,DANGER,true);
+    private final Role staffChoice;
     private final Shell app;
     private final Consumer<String> onCreated;
 
-    RegisterView(Shell app, Consumer<String> onCreated, boolean demo) {
+    RegisterView(Shell app, Consumer<String> onCreated, Role staffChoice) {
         super(new BorderLayout());
         this.app = app;
+        this.staffChoice = staffChoice;
         this.onCreated = onCreated;
         setOpaque(false);
         var names = panel(new GridLayout(1,2,12,0));
@@ -27,10 +29,10 @@ final class RegisterView extends JPanel {
         email.putClientProperty("JTextField.leadingIcon",Artwork.icon("mail",17,MUTED));
         for (var input : new JPasswordField[]{password,confirm})
             input.putClientProperty("JTextField.leadingIcon",Artwork.icon("lock",17,MUTED));
-        var submit = iconButton("plus","إنشاء حساب الطالب",true,this::submit);
+        var submit = iconButton("plus",staffChoice == Role.TRAINER ? "إنشاء حساب المدرّب" : "إنشاء حساب الطالب",true,this::submit);
         submit.setPreferredSize(new Dimension(0,46));
         feedback.setPreferredSize(new Dimension(0,20));
-        var hint = label(demo ? "حساب تجريبي يُحذف عند إغلاق البرنامج." : "التسجيل متاح للطلاب.",13,MUTED,false);
+        var hint = label(staffChoice != null ? "يمكن للمستخدم تسجيل الدخول بالبريد وكلمة المرور." : "يُنشأ الحساب بصفة طالب. يضيف المشرف أي صفة أخرى.",13,MUTED,false);
         hint.setHorizontalAlignment(SwingConstants.CENTER);
         add(stack(12,names,field("البريد الإلكتروني",email),
                 field("كلمة المرور  (8 أحرف على الأقل)",password),field("تأكيد كلمة المرور",confirm),
@@ -58,12 +60,13 @@ final class RegisterView extends JPanel {
             char[] copy = secret.clone();
             app.act(() -> {
                 try {
-                    app.gateway().registerStudent(data,copy);
+                    if (staffChoice == null) app.gateway().registerStudent(data,copy);
+                    else app.gateway().createAccount(data,copy,staffChoice);
                 } finally {
                     Arrays.fill(copy,'\0');
                 }
             },() -> onCreated.accept(data.email()));
-        } catch (AppException ex) {
+        } catch (IllegalArgumentException ex) {
             feedback.setText(ex.getMessage());
         } finally {
             Arrays.fill(secret,'\0');
@@ -76,6 +79,11 @@ final class RegisterView extends JPanel {
         email.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
         password.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
         confirm.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+    }
+
+    @Override public void addNotify() {
+        super.addNotify();
+        SwingUtilities.invokeLater(() -> { if (isShowing()) focusName(); });
     }
 
     void focusName() { firstName.requestFocusInWindow(); }

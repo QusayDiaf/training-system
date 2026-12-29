@@ -29,7 +29,7 @@ public class MainView extends JPanel {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE",AR);
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("hh:mm a",AR);
 
-    public MainView(Account account, Role role, Consumer<Role> change, Runnable logout, boolean demo) {
+    public MainView(Account account, Role role, Consumer<Role> change, Runnable logout) {
         super(new BorderLayout(10,0));
         this.account = account;
         this.role = role;
@@ -47,7 +47,7 @@ public class MainView extends JPanel {
                 new Color(0xE2D2B2)),pad(6,0,18,13)));
         side.add(logo,BorderLayout.NORTH);
         side.add(vertical(groups));
-        var foot = label(demo ? "نسخة تجريبية" : BRAND + " للتدريب",12,MUTED,false);
+        var foot = label(BRAND + " للتدريب",12,MUTED,false);
         foot.setHorizontalAlignment(SwingConstants.CENTER);
         foot.setBorder(pad(10,0,5,0));
         side.add(foot,BorderLayout.SOUTH);

@@ -12,14 +12,14 @@ public class AppController implements Shell {
     private final TrainingGateway gateway;
     private final JFrame frame = new JFrame(Ui.BRAND + "  |  الدورات وورش العمل");
     private final LoginView login;
-    private final boolean demo;
     private MainView main;
     private boolean busy;
 
     public AppController(TrainingGateway gateway) {
         this.gateway = gateway;
-        demo = gateway instanceof MockGateway;
-        login = new LoginView(this,this::signIn,demo);
+        login = new LoginView(this,this::signIn);
+        var icon = Ui.class.getResource("/kairos.png");
+        if (icon != null) frame.setIconImage(new ImageIcon(icon).getImage());
     }
 
     public void start() {
@@ -70,7 +70,7 @@ public class AppController implements Shell {
     }
 
     private void open(Account me, Role role) {
-        main = new MainView(me,role,next -> open(me,next),() -> act(gateway::logout,this::reset),demo);
+        main = new MainView(me,role,next -> open(me,next),() -> act(gateway::logout,this::reset));
         main.addPage("home","الرئيسية",new DashboardView(this,me,role));
         if (role == Role.STUDENT) {
             main.addPage("courses","استكشف الدورات",new CourseView(this));
@@ -126,7 +126,7 @@ public class AppController implements Shell {
             Ui.dialog(frame,Ui.DANGER,a.title,a.getMessage(),"حسناً");
             if (a.sessionExpired) reset();
         } else if (error instanceof IOException) {
-            Ui.dialog(frame,Ui.DANGER,"تعذّر الاتصال","تحقق من الاتصال وحدّث البيانات قبل تكرار العملية.","حسناً");
+            Ui.dialog(frame,Ui.DANGER,"تعذّر الاتصال","تأكد من تشغيل خادم كايروس وتطابق منفذ الاتصال.","حسناً");
         } else {
             error.printStackTrace();
             Ui.dialog(frame,Ui.DANGER,"خطأ","حدث خطأ غير متوقع.","حسناً");

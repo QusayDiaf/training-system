@@ -2,7 +2,7 @@ package client.view;
 
 import client.controller.AppException;
 import client.controller.MockGateway;
-import client.controller.StudentRegistration;
+import shared.dto.StudentRegistration;
 import client.controller.TrainingGateway;
 import org.junit.jupiter.api.Test;
 
@@ -21,6 +21,47 @@ class ClientTest {
     private TrainingGateway.Account login(String name) throws AppException {
         gateway.logout();
         return gateway.login(name + "@test.ly", "1234");
+    }
+
+    private static java.util.List<Component> descendants(Container root) {
+        var result = new java.util.ArrayList<Component>();
+        for (var c : root.getComponents()) {
+            result.add(c);
+            if (c instanceof Container child) result.addAll(descendants(child));
+        }
+        return result;
+    }
+
+    private static void click(Container root,String text) {
+        descendants(root).stream().filter(JButton.class::isInstance).map(JButton.class::cast)
+                .filter(b -> text.equals(b.getText())).findFirst().orElseThrow().doClick(0);
+    }
+
+    @Test void adminCreatesBothProfilesWithoutLeavingTheDirectory() throws Exception {
+        var admin = login("admin");
+        SwingUtilities.invokeAndWait(() -> {
+            var page = new AdminUsersView(new TestShell(),admin.id());
+            page.reload();
+            for (String role : new String[]{"طالب","مدرّب"}) {
+                click(page,"تسجيل "+role);
+                var form = find(page,RegisterView.class);
+                var fields = descendants(form).stream().filter(JTextField.class::isInstance)
+                        .map(JTextField.class::cast).toList();
+                fields.get(0).setText("علي");
+                fields.get(1).setText("حسن");
+                fields.get(2).setText(role.equals("طالب") ? "learner@example.org" : "coach@example.org");
+                fields.get(3).setText("passphrase");
+                fields.get(4).setText("passphrase");
+                click(form,"إنشاء حساب ال"+role);
+                assertNull(find(page,RegisterView.class));
+                var table = find(page,JTable.class);
+                assertEquals(role,table.getValueAt(table.getSelectedRow(),2));
+            }
+        });
+        gateway.logout();
+        assertEquals(Set.of(TRAINER),gateway.login("coach@example.org","passphrase").roles());
+        gateway.logout();
+        assertEquals(Set.of(STUDENT),gateway.login("learner@example.org","passphrase").roles());
     }
 
     @Test void newStudentCanSignInAndEnrollButCannotManageUsers() throws Exception {

@@ -99,7 +99,9 @@ public class CourseFormView extends Page {
             prerequisites.revalidate();
             prerequisites.repaint();
             scroll.getVerticalScrollBar().setValue(0);
-            save.setEnabled(true);
+            if (teachers.isEmpty()) teacher.addItem("عيّن مدرّباً من صفحة المستخدمين أولاً");
+            teacher.setEnabled(!teachers.isEmpty());
+            save.setEnabled(!teachers.isEmpty());
         });
     }
 
@@ -112,7 +114,7 @@ public class CourseFormView extends Page {
             String text = name.getText().strip();
             if (text.isBlank() || text.codePointCount(0,text.length()) > 150)
                 throw new IllegalArgumentException("أدخل عنواناً من حرف واحد إلى 150 حرفاً.");
-            if (teacher.getSelectedIndex() < 0) throw new IllegalArgumentException("اختر مدرّباً للدورة.");
+            if (teachers.isEmpty() || teacher.getSelectedIndex() < 0) throw new IllegalArgumentException("اختر مدرّباً للدورة.");
             int seats = Integer.parseInt(capacity.getText().strip());
             if (seats <= 0) throw new NumberFormatException();
             var a = time(regStart);

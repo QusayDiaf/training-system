@@ -18,7 +18,7 @@ public class LoginView extends JPanel {
     private final JButton signIn = button("تسجيل الدخول",false,() -> { if (creating) switchMode(false); });
     private final JButton signUp = button("إنشاء حساب",false,() -> { if (!creating) switchMode(true); });
 
-    public LoginView(Shell app, BiConsumer<String,String> onLogin, boolean demo) {
+    public LoginView(Shell app, BiConsumer<String,String> onLogin) {
         super(new GridLayout(1,2));
         setBackground(Color.WHITE);
         setBorder(pad(16,16,16,16));
@@ -53,32 +53,16 @@ public class LoginView extends JPanel {
         JButton enter = iconButton("left","دخول",true,send);
         enter.setPreferredSize(new Dimension(0,52));
         var inputs = stack(18,field("البريد الإلكتروني",email),field("كلمة المرور",password),enter);
-        var samples = panel(new GridLayout(1,3,8,0));
-        String[] addresses = {"student","trainer","admin"};
-        String[] names = {"طالب","مدرّب","مشرف"};
-        for(int i = 0; i < names.length; i++) {
-            String address = addresses[i] + "@test.ly";
-            var b = button(names[i],false,() -> {
-                email.setText(address);
-                password.setText("1234");
-                send.run();
-            });
-            paintButton(b,BEIGE,INK);
-            samples.add(b);
-        }
-        var demoBox = stack(12,note("حسابات التجربة"),samples);
-        demoBox.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1,0,0,0,GRID),
-                pad(18,0,0,0)));
-        demoBox.setVisible(demo);
         var loginForm = panel(new BorderLayout());
-        loginForm.add(stack(26,inputs,demoBox),BorderLayout.NORTH);
-        register = new RegisterView(app,this::created,demo);
+        loginForm.add(inputs,BorderLayout.NORTH);
+        register = new RegisterView(app,this::created,null);
         forms.add(loginForm,"login");
         forms.add(register,"register");
         switchMode(false);
         var fields = stack(18,head,tabs,forms);
-        fields.setPreferredSize(new Dimension(392,fields.getPreferredSize().height));
-        form.add(fields);
+        var constraints = new GridBagConstraints();
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        form.add(fields,constraints);
         add(form);
     }
 
@@ -97,6 +81,9 @@ public class LoginView extends JPanel {
         paintButton(signUp,creating ? Color.WHITE : BEIGE,creating ? INK : MUTED);
         this.creating = creating;
         cards.show(forms,creating ? "register" : "login");
+        var size = forms.getComponent(creating ? 1 : 0).getPreferredSize();
+        forms.setPreferredSize(new Dimension(392,size.height));
+        revalidate();
         if (creating) register.focusName();
         else email.requestFocusInWindow();
     }
