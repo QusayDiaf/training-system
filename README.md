@@ -365,11 +365,11 @@ java -jar target/training-server.jar
 
 ## فريق العمل
 
-| العضو | الرقم الجامعي | المسؤولية |
+| العضو |الاسم كامل | المسؤولية |
 |---|---|---|
-| Qusay Diaf | — | Database وJDBC وDAO |
-| Muhammad Sax | — | OOP وBusiness Logic وConcurrency |
-| Qusay Elmoghraby | — | TCP Server وClient وProtocol وLogging |
-| Mohamed Almezwghi | — | Swing GUI وControllers وIntegration |
+| Qusay Diaf | قصي محمد ضياف | Database وJDBC وDAO |
+| Muhammad Sax | محمد رمضان السعداوي | OOP وBusiness Logic وConcurrency |
+| Qusay Elmoghraby | قصي محمد المغربي | TCP Server وClient وProtocol وLogging |
+| Mohamed Almezwghi | محمد صالح علي الموزغي | Swing GUI وControllers وIntegration |
 
 </div>
