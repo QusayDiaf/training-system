@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# نظام التسجيل في الدورات وورش العمل
+# كايروس | نظام التسجيل في الدورات وورش العمل
 
 **Workshop & Training Course Enrollment System — T13**
 
@@ -31,9 +31,9 @@
 |---|---|
 | الطالب | عرض الدورات وتفاصيلها، التسجيل، دخول قائمة الانتظار ومعرفة ترتيبه، إلغاء التسجيل، عرض حالته ودرجاته |
 | المدرّب | عرض دوراته وطلابها، رصد الدرجات، اعتماد إكمال الدورة |
-| المشرف | إنشاء الدورات وتعديلها، عرض المسجلين، إلغاء تسجيل طالب، عرض المستخدمين المرتبطين بالدورات |
+| المشرف | إنشاء الدورات وتعديلها، عرض المسجلين، إلغاء تسجيل طالب، عرض جميع الحسابات وإدارة صلاحياتها |
 
-يمكن للحساب الواحد أن يجمع أكثر من صفة، ويختار المستخدم الصفة عند الدخول.
+يمكن للحساب الواحد أن يجمع أكثر من صفة، ويمكن التبديل بين الصفات من قائمة الحساب أعلى اليسار.
 
 ## التقنيات
 
@@ -41,9 +41,9 @@
 |---|---|
 | اللغة | Java 21 |
 | البناء | Maven |
-| قاعدة البيانات | MySQL 8 عبر JDBC (Connector/J 9.7.0) |
+| قاعدة البيانات | MySQL 8 أو 9 عبر JDBC (Connector/J 8.3.0) |
 | الشبكة | TCP Sockets مع Object Streams |
-| الواجهة | Swing |
+| الواجهة | Swing وFlatLaf وخط المراعي |
 | كلمات المرور | BCrypt |
 | السجل | Java Logging |
 | الاختبارات | JUnit 6 |
@@ -59,12 +59,15 @@ training-system/
 │   ├── guides/                Service contract and team guides
 │   ├── reports/               Implementation and review reports
 │   └── uml/                   Class diagram (draw.io)
+├── library/                    MySQL Connector/J 8.3.0
+├── packaging/                  Desktop packaging scripts and icons
 ├── src/main/java/
+│   ├── desktop/               DesktopMain, MySQL settings and startup
 │   ├── client/
-│   │   ├── controller/        AppController, TrainingGateway, MockGateway
+│   │   ├── controller/        AppController, TrainingGateway
 │   │   ├── network/           NetworkClientMain, ServerConnection
 │   │   ├── view/              Swing screens
-│   │   └── ClientMain.java    UI preview with in-memory data (no server)
+│   │   └── ClientMain.java    Swing client over TCP
 │   ├── server/
 │   │   ├── concurrency/       Per-course locks and waitlist state
 │   │   ├── dao/               SQL for users, courses and enrollments
@@ -75,7 +78,7 @@ training-system/
 │   │   ├── network/           Server, ClientHandler, RequestHandler
 │   │   ├── security/          Sessions
 │   │   ├── service/           Business rules
-│   │   └── ServerMain.java    Console demo of the services (no TCP)
+│   │   └── ServerMain.java    TCP server and local setup
 │   └── shared/
 │       ├── dto/               Data sent between client and server
 │       └── protocol/          Action, Request, Response, Wire
@@ -84,7 +87,7 @@ training-system/
 
 <div dir="rtl">
 
-مسار الطلب:
+يوضح المخطط مسار الطلب من الواجهة إلى قاعدة البيانات.
 
 </div>
 
@@ -92,7 +95,7 @@ training-system/
 flowchart LR
     A[Swing Views] --> B[AppController]
     B --> C[ServerConnection]
-    C <-->|TCP 5000| D[ClientHandler]
+    C <-->|TCP 15050| D[ClientHandler]
     D --> E[RequestHandler]
     E --> F[Services]
     F --> G[DAO / JDBC]
@@ -101,175 +104,59 @@ flowchart LR
 
 <div dir="rtl">
 
-### نقاط التشغيل
-
-| الكلاس | الغرض |
-|---|---|
-| `server.network.Server` | **الخادم الفعلي** |
-| `client.network.NetworkClientMain` | **العميل الفعلي** المتصل بالخادم |
-| `client.ClientMain` | معاينة الواجهات ببيانات في الذاكرة، دون خادم أو قاعدة بيانات |
-| `server.ServerMain` | عرض قواعد الأعمال من الـ Console، دون شبكة |
-
 ## التشغيل خطوة بخطوة
 
-### 1. المتطلبات
+### تطبيق سطح المكتب
 
-- JDK 21 أو أحدث
-- Maven 3.9 أو أحدث، أو بيئة تتضمنه مثل IntelliJ IDEA أو NetBeans
-- MySQL Server 8.0 (جُرّب المشروع على 8.0.46)
-
-> **تنبيه:** قاعدة XAMPP هي MariaDB وليست MySQL. جُرّب الإصدار 10.4 ولا يعمل مع المشروع، لأنه لا يدعم الترتيب `utf8mb4_0900_ai_ci` ولا صيغة الأقفال المستخدمة.
-
-### 2. إنشاء قاعدة البيانات
-
-من MySQL Workbench أو DBeaver أنشئ قاعدة جديدة:
-
-</div>
-
-```sql
-CREATE DATABASE training_system CHARACTER SET utf8mb4;
-USE training_system;
-```
-
-<div dir="rtl">
-
-ثم شغّل محتوى الملف [`database/schema.sql`](database/schema.sql) كاملًا على هذه القاعدة. الملف مخصص لقاعدة فارغة.
-
-### 3. إضافة بيانات تجريبية
-
-لا توجد شاشة لإنشاء الحسابات، لذلك تُضاف الحسابات الأولى من SQL. شغّل النص التالي **مرة واحدة** على القاعدة الجديدة:
-
-</div>
-
-<!-- seed:start -->
-```sql
-USE training_system;
-
--- Local demo accounts only. The password of every account is: Training@2026
-SET @hash = '$2a$10$cwr3zOhH4UceO9VQvA9r7.8WE9XDrUfp6dhOHSS1Etapi9rUcAba6';
-
-INSERT INTO users (id, first_name, last_name, email, password_hash) VALUES
-  (1, 'Huda',   'Yousef', 'admin@training.test',   @hash),
-  (2, 'Ahmed',  'Ali',    'trainer@training.test', @hash),
-  (3, 'Salem',  'Omar',   'salem@training.test',   @hash),
-  (4, 'Maryam', 'Khaled', 'maryam@training.test',  @hash),
-  (5, 'Ali',    'Hasan',  'ali@training.test',     @hash);
-
-INSERT INTO admins (user_id) VALUES (1);
-INSERT INTO instructors (id, user_id, specialization) VALUES (1, 2, 'Java');
-INSERT INTO students (id, user_id, student_number) VALUES (1, 3, 'S001'), (2, 4, 'S002'), (3, 5, 'S003');
-
-INSERT INTO training_courses
-  (id, title, course_type, instructor_id, capacity, registration_start, registration_end, start_date, end_date, is_certificate_accredited)
-VALUES
-  (1, 'Java Basics',   'TECHNICAL_WORKSHOP',   1, 20, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 30 DAY, NOW() + INTERVAL 31 DAY, NOW() + INTERVAL 40 DAY, 0),
-  (2, 'Advanced Java', 'CERTIFICATION_COURSE', 1, 15, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 45 DAY, NOW() + INTERVAL 46 DAY, NOW() + INTERVAL 60 DAY, 1),
-  (3, 'JDBC Workshop', 'TECHNICAL_WORKSHOP',   1,  1, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 30 DAY, NOW() + INTERVAL 31 DAY, NOW() + INTERVAL 33 DAY, 0),
-  (4, 'SQL Basics',    'TECHNICAL_WORKSHOP',   1, 25, NOW() - INTERVAL 9 DAY, NOW() - INTERVAL 1 DAY,  NOW() + INTERVAL 1 DAY,  NOW() + INTERVAL 5 DAY,  0);
-
--- Advanced Java requires Java Basics.
-INSERT INTO course_prerequisites (course_id, prerequisite_course_id) VALUES (2, 1);
-```
-<!-- seed:end -->
-
-<div dir="rtl">
-
-| الحساب | الصفة |
+| النظام | التشغيل |
 |---|---|
-| `admin@training.test` | مشرف |
-| `trainer@training.test` | مدرّب |
-| `salem@training.test` و`maryam@training.test` و`ali@training.test` | طلاب |
+| macOS على Apple Silicon | افتح `Kairos.app`، أو فك ضغط `Kairos-macOS-arm64.zip` ثم افتح التطبيق. |
+| Windows x64 | فك ضغط `Kairos-Windows-x64.zip` بالكامل ثم افتح `Kairos.exe` من مجلد Kairos. أبقِ المجلدين `app` و`runtime` بجانبه. |
+| Linux وأنظمة سطح المكتب الأخرى | استخدم Java 21 أو أحدث مع واجهة رسومية وشغّل `java -jar Kairos.jar`. |
 
-كلمة المرور لكل الحسابات `Training@2026`. هذه الحسابات للتجربة المحلية فقط.
+تحتوي حزم macOS وWindows على Java. يستخدم تطبيق سطح المكتب خادماً خاصاً داخل العملية نفسها على منفذ محلي مؤقت. يتصل مباشرة بخدمة MySQL عبر برنامج التشغيل المرفق. لا يلزم تشغيل خادم Java آخر. لا تتضمن الحزم خادم MySQL أو بيانات اعتماد أو حسابات جاهزة.
 
-### 4. البناء
+1. يستخدم التطبيق قاعدة `training_system_simple` على `127.0.0.1` والمنفذ `3306` افتراضياً. من جهاز جديد أدخل اسم مستخدم MySQL وكلمة مروره والمنفذ. يمكن تذكر إعدادات الاتصال في ملف `~/.kairos/mysql.properties` على حساب الجهاز. يحفظ الخيار كلمة مرور قاعدة البيانات في ملف محلي غير مشفّر. تجنب استخدامه على حساب مشترك أو توزيع الملف.
+2. إذا أردت مشاركة البيانات استخدم عنوان خادم MySQL نفسه من كل جهاز، بحسابات محدودة الصلاحيات. يتطلب الاتصال بعنوان غير محلي شهادة TLS موثوقة مطابقة لاسم الخادم. يشير `127.0.0.1` إلى الجهاز الحالي فقط. يمكن استخدام نفق SSH إلى خادم قاعدة البيانات بدل الاتصال المباشر. يمكن تحديد رابط JDBC بمتغير البيئة `TRAINING_DB_URL` مع `TRAINING_DB_USER` و`TRAINING_DB_PASSWORD`.
+3. عند خلوّ قاعدة البيانات تُجهّز الجداول من [ملف المشروع](database/schema.sql). التسجيل من واجهة الدخول ينشئ حساب طالب فقط حتى على قاعدة فارغة. يهيئ مسؤول القاعدة أول مشرف من الطرفية باستخدام أمر إعداد الخادم الموضح أدناه. يختلف حساب المشرف عن حساب اتصال MySQL. لا تُدخل كلمة مرور قاعدة البيانات في نموذج المشرف.
+4. يمكن للمشرف إنشاء حساب طالب أو مدرّب مباشرة من صفحة «المستخدمون». يمكن ضبط `KAIROS_MODE=client` لتشغيل الواجهة فقط مع خادم Java منفصل عبر المنفذ المحلي `15050`.
 
-من جذر المشروع:
+### بناء الحزم
+
+- نفّذ `mvn clean package` باستخدام JDK 21 وMaven 3.9 أو أحدث. ينتج عن ذلك `target/Kairos.jar` للتطبيق الكامل وملفان لتشغيل العميل والخادم بصورة منفصلة. من IntelliJ شغّل `desktop.DesktopMain` أو استخدم `mvn -Pdesktop compile exec:java`. يشغّل `Kairos.command` تطبيق سطح المكتب من المصدر على الماك.
+- يستخدم Maven إصدار MySQL Connector/J 8.3.0 الموجود في `library/mysql-connector-j-8.3.0.jar`. لتثبيت النسخة المحلية في مستودع Maven نفذ `mvn install:install-file -Dfile=library/mysql-connector-j-8.3.0.jar -DgroupId=com.mysql -DartifactId=mysql-connector-j -Dversion=8.3.0 -Dpackaging=jar -DgeneratePom=true`.
+- شغّل `packaging/mac.sh` على الماك لإنتاج حزمة بمعمارية الجهاز. لإنتاج حزمة ويندوز من macOS أو Linux استخدم `packaging/windows.sh /path/to/windows-jdk-21` مع نسخة Temurin الخاصة بويندوز x64 بعد فك الضغط وأدوات JDK 21 المحلية. يستخدم السكربت مشغّل Windows الرسومي الرسمي من jpackage وبيئة Windows ينتجها jlink.
+
+### تشغيل منفصل على أي نظام
+
+نفّذ `mvn clean package` من جذر المشروع باستخدام Java 21 أو أحدث وMaven 3.9 أو أحدث. جهّز قاعدة MySQL مخصصة فارغة، مثل `CREATE DATABASE training_system_simple CHARACTER SET utf8mb4;`، أو استخدم قاعدة المشروع القائمة بعد أخذ نسخة احتياطية. لا تستخدم MariaDB.
+
+| المتغير | الإعداد |
+|---|---|
+| `TRAINING_DB_URL` | مسار JDBC مثل `jdbc:mysql://127.0.0.1:3306/training_system_simple` |
+| `TRAINING_DB_USER` | اسم مستخدم MySQL المخصص للقاعدة |
+| `TRAINING_DB_PASSWORD` | كلمة مرور مستخدم MySQL، تُضبط في بيئة الخادم |
+| `TRAINING_PORT` | اختياري، منفذ TCP للعميل والخادم، وقيمته الافتراضية `15050` |
+
+يحتاج الإعداد إلى صلاحيات إنشاء الجداول والمفاتيح الخارجية على القاعدة الفارغة. يحتاج التشغيل إلى القراءة والإضافة والتعديل والحذف. بعد ضبط متغيرات الخادم شغّل الأمرين التاليين من الطرفية. ينشئ الأول الجداول من `database/schema.sql` عند خلوّ القاعدة، ويطلب بيانات أول مشرف إن لم يوجد مشرف فيها. يتوقف إذا وجد مخططاً ناقصاً. لا يضيف بيانات تدريبية.
 
 </div>
 
 ```sh
-mvn package
-```
-
-<div dir="rtl">
-
-ينتج البناء ملفين قابلين للتشغيل، ولا يحتاج أي منهما إلى ملفات مكتبات إضافية:
-
-| الملف | الغرض |
-|---|---|
-| `target/training-server.jar` | الخادم، ومعه مكتبتا MySQL وBCrypt |
-| `target/training-client.jar` | واجهة المستخدم |
-
-يمكن نسخ الملفين إلى أي مجلد. يلزم وجود Java 21 أو أحدث على الجهاز، ويحتاج الخادم إلى MySQL.
-
-### 5. تشغيل الخادم
-
-يقرأ الخادم إعدادات قاعدة البيانات من متغيرات البيئة:
-
-| المتغير | مثال |
-|---|---|
-| `TRAINING_DB_URL` | `jdbc:mysql://127.0.0.1:3306/training_system` |
-| `TRAINING_DB_USER` | `root` |
-| `TRAINING_DB_PASSWORD` | كلمة مرور MySQL على جهازك |
-
-**Windows (PowerShell):**
-
-</div>
-
-```powershell
-$env:TRAINING_DB_URL = "jdbc:mysql://127.0.0.1:3306/training_system"
-$env:TRAINING_DB_USER = "root"
-$env:TRAINING_DB_PASSWORD = "your-password"
+java -jar target/training-server.jar --setup
 java -jar target/training-server.jar
 ```
 
 <div dir="rtl">
 
-**macOS / Linux:**
-
-</div>
-
-```sh
-export TRAINING_DB_URL="jdbc:mysql://127.0.0.1:3306/training_system"
-export TRAINING_DB_USER="root"
-export TRAINING_DB_PASSWORD="your-password"
-java -jar target/training-server.jar
-```
-
-<div dir="rtl">
-
-يعمل الخادم عندما تظهر رسالة `Listening on /127.0.0.1:5000`. أوقفه بالضغط على Ctrl+C.
-
-### 6. تشغيل العميل
-
-افتح نافذة طرفية جديدة لكل عميل. لا يحتاج العميل إلى متغيرات قاعدة البيانات.
-
-</div>
-
-```sh
-java -jar target/training-client.jar
-```
-
-<div dir="rtl">
-
-**من IntelliJ IDEA:** افتح المشروع كمشروع Maven، وشغّل `server.network.Server` بعد إضافة المتغيرات الثلاثة في **Run Configuration ← Environment variables**، ثم شغّل `client.network.NetworkClientMain`. لفتح أكثر من عميل فعّل **Allow multiple instances**.
+شغّل `java -jar target/training-client.jar` من نافذة أخرى. يمكن فتح عدة عملاء. من IntelliJ شغّل `server.ServerMain` بمتغيرات الخادم بعد الإعداد ثم `client.ClientMain`. يمكن أيضاً استخدام `mvn compile exec:java` للخادم و`mvn -Pclient compile exec:java` للعميل. جميع مسارات الدخول تستخدم الشبكة.
 
 ## تجربة النظام
 
-سيناريو مختصر يوضح منع التعارض والترقية. شغّل الخادم وعميلين:
-
-1. ادخل بحساب Salem في العميل الأول، وبحساب Maryam في الثاني.
-2. سجّل Salem في **JDBC Workshop**. فيها مقعد واحد، فيحصل عليه.
-3. سجّل Maryam في الدورة نفسها، فتدخل قائمة الانتظار بالترتيب 1.
-4. ألغِ تسجيل Salem من صفحة **تسجيلاتي**.
-5. اضغط **تحديث** عند Maryam، فتظهر حالتها **مسجّل** بعد الترقية التلقائية.
-
-حالات أخرى:
-
-- التسجيل في **Advanced Java** يُرفض قبل إكمال **Java Basics**.
-- التسجيل في **SQL Basics** يُرفض لأن فترته انتهت.
-- يدخل المدرّب من حسابه لرصد الدرجة واعتماد الإكمال، ثم يصبح التسجيل في Advanced Java مقبولًا.
+1. ينشئ كل مستخدم حساب طالب من [إنشاء حساب](docs/client/signup.png). بعد النجاح يعود إلى [تسجيل الدخول](docs/client/login.png) والبريد معبّأ.
+2. افتح صفحة «المستخدمون» من [لوحة المشرف](docs/client/admin.png) وحدّد الحساب الذي تريد منحه صفة مدرّب. بعد الحفظ يحتاج المستخدم إلى تسجيل الدخول مجدداً. يمكنه التبديل من قائمة الحساب إذا احتفظ بصفة الطالب.
+3. أنشئ [دورة](docs/client/course-form.png) وحدّد المدرّب والمقاعد والمواعيد بصيغة `2027-01-05 09:00:00`. يمكن اختيار أكثر من متطلب سابق.
+4. يسجّل الطالب من [استكشف الدورات](docs/client/catalog.png) ويتابع حالته ودرجاته من [لوحة الطالب](docs/client/dashboard.png). يرصد المدرّب الدرجة ويؤكد الإكمال من [كشف الطلاب](docs/client/roster.png).
 
 ## قواعد الأعمال
 
@@ -284,7 +171,7 @@ java -jar target/training-client.jar
 
 ## التزامن
 
-ينفّذ كل طلب تسجيل أو إلغاء بهذا الترتيب:
+يمر طلب التسجيل أو الإلغاء بالخطوات التالية.
 
 1. أخذ قفل عادل خاص بالدورة (`ReentrantLock`)، فلا تعطّل دورة دورة أخرى.
 2. فتح معاملة، وقفل صف الدورة في MySQL بـ `SELECT ... FOR UPDATE`.
@@ -300,11 +187,11 @@ java -jar target/training-client.jar
 
 | المجموعة | العمليات |
 |---|---|
-| الحساب | `LOGIN`, `LOGOUT`, `GET_CURRENT_USER` |
+| الحساب | `REGISTER_STUDENT`, `LOGIN`, `LOGOUT`, `GET_CURRENT_USER` |
 | الدورات | `GET_COURSES`, `GET_COURSE_BY_ID`, `GET_PREREQUISITES` |
 | الطالب | `ENROLL`, `CANCEL_ENROLLMENT`, `GET_MY_ENROLLMENTS`, `GET_WAITLIST_POSITION` |
 | المدرّب | `GET_ROSTER`, `GRADE`, `COMPLETE` |
-| المشرف | `GET_ROSTER`, `REMOVE_STUDENT`, `SAVE_COURSE`, `GET_USERS` |
+| المشرف | `GET_ROSTER`, `REMOVE_STUDENT`, `SAVE_COURSE`, `GET_USERS`, `CREATE_STUDENT`, `CREATE_TRAINER`, `CHANGE_ROLES` |
 
 | الاستثناء | رمز الخطأ |
 |---|---|
@@ -315,6 +202,7 @@ java -jar target/training-client.jar
 | `TraineeAlreadyEnrolledException` | `STUDENT_ALREADY_ENROLLED` |
 | `CourseCapacityFullException` | `COURSE_CAPACITY_FULL` |
 | `InvalidCourseException` | `INVALID_COURSE` |
+| `AccountException` | `ACCOUNT_ERROR` |
 | `DataAccessException` | `DATABASE_ERROR` |
 
 يعيد الخادم أيضًا `INVALID_REQUEST` و`INVALID_STATE` و`SERVER_ERROR`. لا تُرسل تفاصيل SQL إلى العميل.
@@ -336,61 +224,18 @@ java -jar target/training-client.jar
 
 ## سجل العمليات
 
-يكتب الخادم الاتصالات والعمليات والأخطاء في مجلد المستخدم:
+يكتب الخادم المنفصل الاتصالات والعمليات والأخطاء في مجلد المستخدم.
 
-- **Windows:** `%USERPROFILE%\training-system-logs\server-0.log`
-- **macOS / Linux:** `~/training-system-logs/server-0.log`
+- **Windows** `%USERPROFILE%\training-system-logs\server-0.log`
+- **macOS / Linux** `~/training-system-logs/server-0.log`
 
 يُدوَّر السجل على 4 ملفات، حجم كل منها 1 ميجابايت تقريبًا. لا يحتوي على كلمات المرور.
 
 ## الاختبارات
 
-الاختبارات المحلية لا تحتاج قاعدة بيانات:
-
-</div>
-
-```sh
-mvn test
-```
-
-<div dir="rtl">
-
-لتشغيل كل الاختبارات على MySQL عيّن حسابًا يستطيع إنشاء قواعد مؤقتة وحذفها:
-
-</div>
-
-```powershell
-$env:TRAINING_TEST_DB_USER = "root"
-$env:TRAINING_TEST_DB_PASSWORD = "your-password"
-mvn -Pmysql-it verify
-```
-
-<div dir="rtl">
-
-المنفذ الافتراضي 3306، ويمكن تغييره بالمتغير `TRAINING_TEST_DB_PORT`. ينشئ كل اختبار قاعدة مؤقتة باسم يبدأ بـ `training_test_` ثم يحذفها.
-
-| المجموعة | العدد | ما تغطيه |
-|---|---|---|
-| اختبارات محلية | 16 | الكائنات، الجلسات، الطابور، البروتوكول |
-| `RepositoryIT` | 7 | الجداول وعمليات DAO |
-| `BusinessIT` | 11 | قواعد التسجيل والدرجات والصلاحيات |
-| `ConcurrentMySqlIT` | 8 | التنافس على المقاعد والإلغاء والترقية |
-| `NetworkIT` | 1 | عملاء متعددون عبر TCP، منهم طالبان على المقعد الأخير |
-
-آخر تشغيل كامل في 28 ديسمبر 2026 على MySQL 8.0.46 وJDK 24: نجحت الاختبارات الـ 43 كلها.
-
-### عرض قواعد الأعمال من الـ Console
-
-</div>
-
-```sh
-mvn -q compile exec:java
-mvn -q compile exec:java "-Dexec.args=--manual"
-```
-
-<div dir="rtl">
-
-الأمر الأول ينفذ 14 فحصًا تلقائيًا، والثاني يفتح وضعًا يدويًا. يستخدم العرض قاعدة منفصلة باسم `training_system_demo` ومتغيرات `TRAINING_TEST_DB_*` نفسها.
+- يشغّل `mvn test` اختبارات الواجهات والنماذج والجلسات والبروتوكول دون قاعدة بيانات. تبقى بيانات الاختبار في `src/test` خارج ملفّي التشغيل.
+- يشغّل `mvn -Pmysql-it clean verify` الاختبارات الكاملة. اضبط `TRAINING_TEST_DB_USER` و`TRAINING_TEST_DB_PASSWORD` و`TRAINING_TEST_DB_PORT` لنسخة MySQL محلية مخصصة للاختبارات. المنفذ الافتراضي 3306. يحتاج حساب الاختبارات إلى إنشاء قواعد مؤقتة وحذفها. يبدأ اسم كل منها بـ `training_test_`.
+- شملت المراجعة على Java 21 وMySQL 9.7.1 عدد 25 اختباراً محلياً و29 اختبار تكامل، إضافة إلى تجربة الواجهة على Java 26.
 
 ## مطابقة متطلبات المشروع
 
@@ -401,29 +246,26 @@ mvn -q compile exec:java "-Dexec.args=--manual"
 | Client-Server عبر TCP | مكتمل | `Server` و`ClientHandler` و`ServerConnection` |
 | قاعدة بيانات وJDBC | مكتمل | 8 جداول مترابطة، `PreparedStatement`، ومعاملات |
 | GUI | مكتمل | Swing للطالب والمدرّب والمشرف |
-| Custom Exceptions | مكتمل | 8 استثناءات خاصة |
+| Custom Exceptions | مكتمل | 9 استثناءات خاصة |
 | Logging | مكتمل | Java Logging إلى ملف |
 | ملف SQL | مكتمل | `database/schema.sql` |
-| UML Class Diagram | مكتمل | 8 صفحات في `docs/uml`، مطابقة للكود الحالي |
+| UML Class Diagram | مكتمل | مخطط المكونات الرئيسية في `docs/uml` |
 | ملف JAR | مكتمل | `training-server.jar` و`training-client.jar`، ويعملان بـ `java -jar` |
 
 ## القيود الحالية
 
-- يعمل الخادم والعميل على الجهاز نفسه فقط، لأن العنوان `127.0.0.1` والمنفذ `5000` ثابتان في الكود.
-- لا توجد شاشة لإنشاء الحسابات، وتغيير الأدوار من شاشة المشرف غير مفعّل عبر الشبكة.
-- تعرض شاشة المستخدمين المدرّبين الذين لديهم دورات والطلاب المسجلين فقط. لذلك لا يظهر مدرّب جديد في نموذج الدورة قبل ربطه بدورة من SQL.
-- يحفظ نموذج الدورة متطلبًا سابقًا واحدًا، ويقبل التواريخ دون وقت. اكتب التاريخ بصيغة `YYYY-MM-DD` مثل `2027-01-05`، فقد يظهر المثال معكوسًا في الشاشة.
+- يعمل اتصال TCP داخل الجهاز عبر `127.0.0.1`. للاتصال من جهاز آخر استخدم نفق SSH محلياً إلى منفذ الخادم. لا تعرّض منفذ التطبيق مباشرة للإنترنت.
+- لا يستطيع المشرف تعديل صلاحياته بنفسه أو حذف صفة مرتبطة بدورات أو تسجيلات محفوظة. لا تمنح شاشة التسجيل العام صلاحيات إدارية.
+- تغيير الصلاحيات يُنهي جلسات الحساب المعدّل. إلغاء طلب انتظار يزيله من الطابور، وإلغاء تسجيل فعلي يبقى في السجل إلى حين إعادة التسجيل.
 
 ## حل المشكلات
 
-| المشكلة | الحل |
+| المشكلة | الإجراء |
 |---|---|
-| `Startup failed: IllegalArgumentException` | عيّن `TRAINING_DB_URL` و`TRAINING_DB_USER` في نافذة الطرفية نفسها |
-| `Startup failed: DataAccessException` | تأكد من تشغيل MySQL، ومن كلمة المرور، ومن تنفيذ `schema.sql` |
-| `Startup failed: BindException` | المنفذ 5000 مستخدم، فأغلق الخادم السابق |
-| «تعذر الاتصال» في العميل | شغّل الخادم قبل العميل |
-| `Unknown collation: 'utf8mb4_0900_ai_ci'` | أنت متصل بـ MariaDB، فاستخدم MySQL 8 |
-| `Public Key Retrieval is not allowed` | أضف `?allowPublicKeyRetrieval=true` إلى نهاية `TRAINING_DB_URL` للتشغيل المحلي |
+| منفذ مشغول | أغلق النسخة الأخرى أو اضبط `TRAINING_PORT` في الطرفين. المنفذ 5000 قد يكون محجوزاً على macOS. |
+| تعذّر تشغيل قاعدة البيانات المحلية | تأكد من أن خدمة MySQL تعمل وأن المستخدم يملك صلاحيات الوصول إلى جداول `training_system_simple` الثمانية. |
+| تعذّر الاتصال بالخادم | تأكد من ظهور `Listening on` في سجل الخادم وتطابق المنفذ. لا يحتاج العميل متغيرات اتصال MySQL. |
+| لا يوجد مدرّب في نموذج الدورة | سجّل حساباً جديداً وامنحه صفة مدرّب من حساب المشرف. |
 
 ## الوثائق
 
@@ -436,8 +278,6 @@ mvn -q compile exec:java "-Dexec.args=--manual"
 تصف التقارير حالة المشروع وقت كتابتها، وهذا الملف هو المرجع للحالة الحالية.
 
 ## فريق العمل
-
-رقم المجموعة: `G__`
 
 | العضو | الرقم الجامعي | المسؤولية |
 |---|---|---|
