@@ -20,6 +20,7 @@ public final class ClientHandler implements Runnable {
         String connection = Thread.currentThread().getName();
         LOG.info(connection + " connected");
         try (socket; var handler = new RequestHandler(services)) {
+            socket.setTcpNoDelay(true);
             socket.setSoTimeout(30 * 60 * 1000);
             var in = new BufferedInputStream(socket.getInputStream());
             var out = new BufferedOutputStream(socket.getOutputStream());
@@ -41,6 +42,8 @@ public final class ClientHandler implements Runnable {
             }
         } catch (EOFException | SocketTimeoutException end) {
             LOG.info(connection + " " + end.getClass().getSimpleName());
+        } catch (SocketException end) {
+            LOG.info(connection + " connection closed");
         } catch (IOException | RuntimeException failure) {
             LOG.warning(connection + " " + failure.getClass().getSimpleName());
         } finally {

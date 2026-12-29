@@ -23,6 +23,11 @@ final class RequestHandler implements AutoCloseable {
                 close();
                 return ok(null);
             }
+            if (r.action() == Action.REGISTER_STUDENT) {
+                if (sessionId != null) throw new UnauthorizedActionException("Sign out first");
+                services.accounts().registerStudent(r.registration(),r.password());
+                return ok(null);
+            }
             if (r.action() == Action.LOGIN) {
                 close();
                 var result = services.auth().login(r.email(), r.password());
@@ -44,6 +49,7 @@ final class RequestHandler implements AutoCloseable {
             return dispatch(r, actor);
         } catch (RuntimeException error) {
             return switch (error) {
+                case AccountException e -> Response.failure("ACCOUNT_ERROR",e.getMessage());
                 case UnauthorizedActionException e -> Response.failure(e.ERROR_CODE, r.action()==Action.LOGIN
                         ? "البريد أو كلمة المرور غير صحيحة." : "لا تملك صلاحية هذا الإجراء.");
                 case ResourceNotFoundException e -> Response.failure(e.ERROR_CODE, "السجل المطلوب غير موجود.");
@@ -76,8 +82,8 @@ final class RequestHandler implements AutoCloseable {
                 enrollments.cancelEnrollment(actor, id(r.courseId()));
                 yield ok(null); // Never disclose the promoted student to the departing student.
             }
-            case GET_ROSTER -> ok(courses.listCourseRoster(actor, id(r.courseId())).stream()
-                    .filter(row -> !"CANCELLED".equals(row.status())).toArray(EnrollmentDTO[]::new));
+            case GET_ROSTER -> ok(courses.listCourseRoster(actor, id(r.courseId()))
+                    .toArray(EnrollmentDTO[]::new));
             case REMOVE_STUDENT -> {
                 enrollments.cancelEnrollmentByAdmin(actor, id(r.courseId()), id(r.targetStudentId()));
                 yield ok(null);
@@ -91,17 +97,25 @@ final class RequestHandler implements AutoCloseable {
                 enrollments.completeCourse(actor, id(r.courseId()), id(r.targetStudentId()));
                 yield ok(null);
             }
-            case GET_USERS -> ok(services.portal().directory(actor).toArray(AccountDTO[]::new));
+            case CREATE_STUDENT, CREATE_TRAINER -> {
+                services.accounts().createAccount(actor,r.registration(),r.password(),r.action() == Action.CREATE_TRAINER);
+                yield ok(null);
+            }
+            case CHANGE_ROLES -> {
+                services.accounts().changeRoles(actor,r.roles());
+                yield ok(null);
+            }
+            case GET_USERS -> ok(services.accounts().directory(actor).toArray(AccountDTO[]::new));
             case SAVE_COURSE -> {
                 TrainingCourse draft = course(r.course());
-                Set<Long> required = r.prerequisiteId() == null ? Set.of() : Set.of(id(r.prerequisiteId()));
+                if (r.prerequisiteIds() == null) throw new IllegalArgumentException();
+                Set<Long> required = new java.util.LinkedHashSet<>();
+                for (Long prerequisite : r.prerequisiteIds()) required.add(id(prerequisite));
                 if (draft.getId() == 0) yield ok(courses.createCourse(actor, draft, required));
-                if (courses.getPrerequisiteCourseIds(draft.getId()).size() > 1)
-                    throw new InvalidCourseException("Multiple prerequisites");
                 courses.updateCourse(actor, draft, required);
                 yield ok(draft.getId());
             }
-            case LOGIN, LOGOUT -> throw new IllegalStateException();
+            case LOGIN, LOGOUT, REGISTER_STUDENT -> throw new IllegalStateException();
         };
     }
 

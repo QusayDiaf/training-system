@@ -33,7 +33,7 @@ public final class Server {
 
     public static void start(DatabaseConnection db) throws IOException {
         var services = Services.start(db);
-        try (var listener = new ServerSocket(5000, 50, InetAddress.getByName("127.0.0.1"))) {
+        try (var listener = new ServerSocket(shared.protocol.Endpoint.port(), 50, InetAddress.getByName("127.0.0.1"))) {
             serve(listener, services);
         }
     }
