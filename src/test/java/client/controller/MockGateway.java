@@ -67,13 +67,24 @@ public class MockGateway implements TrainingGateway {
     }
 
     public void registerStudent(StudentRegistration data, char[] password) throws AppException {
-        data.validate(password);
+        saveAccount(data,password,STUDENT);
+    }
+
+    public void createAccount(StudentRegistration data, char[] password, Role role) throws AppException {
+        require(ADMIN);
+        if (role != STUDENT && role != TRAINER) throw denied();
+        saveAccount(data,password,role);
+    }
+
+    private void saveAccount(StudentRegistration data, char[] password, Role role) throws AppException {
+        try { data.validate(password); }
+        catch (IllegalArgumentException e) { throw new AppException("بيانات الحساب", e.getMessage()); }
         if (byEmail(data.email()).isPresent())
             throw new AppException("البريد مستخدم","يوجد حساب بهذا البريد. سجّل الدخول أو استخدم بريداً آخر.");
         long id = Collections.max(users.keySet()) + 1;
         var hash = BCrypt.withDefaults().hashToString(10,password);
         passwordHashes.put(id,hash);
-        users.put(id,new Account(id,data.firstName() + " " + data.lastName(),data.email(),100 + id,null,false));
+        users.put(id,new Account(id,data.firstName() + " " + data.lastName(),data.email(),role == STUDENT ? 100 + id : null,role == TRAINER ? 200 + id : null,false));
     }
 
     public Account login(String email, String password) throws AppException {

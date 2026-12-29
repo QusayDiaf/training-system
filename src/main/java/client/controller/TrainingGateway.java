@@ -18,6 +18,7 @@ public interface TrainingGateway {
     }
 
     void registerStudent(StudentRegistration data, char[] password) throws Exception;
+    void createAccount(StudentRegistration data, char[] password, Role role) throws Exception;
     Account login(String email, String password) throws Exception;
     void logout() throws Exception;
     List<CourseDTO> courses() throws Exception;

@@ -1,7 +1,7 @@
 package client;
 
 import client.controller.AppController;
-import client.controller.MockGateway;
+import client.network.ServerConnection;
 import client.view.Ui;
 import javax.swing.SwingUtilities;
 
@@ -9,7 +9,7 @@ public class ClientMain {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             Ui.install();
-            new AppController(new MockGateway()).start();
+            new AppController(new ServerConnection()).start();
         });
     }
 }
