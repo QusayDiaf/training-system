@@ -17,7 +17,12 @@
     <dependency>
       <groupId>com.mysql</groupId>
       <artifactId>mysql-connector-j</artifactId>
-      <version>9.7.0</version>
+      <version>8.3.0</version>
+      <scope>runtime</scope>
+      <!-- Only the JDBC driver is used. Keep the local and Central builds identical. -->
+      <exclusions>
+        <exclusion><groupId>com.google.protobuf</groupId><artifactId>protobuf-java</artifactId></exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>at.favre.lib</groupId>
@@ -74,11 +79,11 @@
         <version>3.6.0</version>
         <executions>
           <execution>
-            <id>server</id>
+            <id>desktop</id>
             <phase>package</phase>
             <goals><goal>shade</goal></goals>
             <configuration>
-              <outputFile>${project.build.directory}/training-server.jar</outputFile>
+              <outputFile>${project.build.directory}/Kairos.jar</outputFile>
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <filters>
                 <filter>
@@ -94,7 +99,39 @@
               </filters>
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                  <mainClass>server.network.Server</mainClass>
+                  <mainClass>desktop.DesktopMain</mainClass>
+                </transformer>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+              </transformers>
+            </configuration>
+          </execution>
+          <execution>
+            <id>server</id>
+            <phase>package</phase>
+            <goals><goal>shade</goal></goals>
+            <configuration>
+              <outputFile>${project.build.directory}/training-server.jar</outputFile>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet><excludes><exclude>com.formdev:flatlaf</exclude></excludes></artifactSet>
+              <filters>
+                <filter>
+                  <artifact>${project.groupId}:${project.artifactId}</artifact>
+                  <excludes><exclude>desktop/**</exclude><exclude>client/**</exclude><exclude>fonts/**</exclude></excludes>
+                </filter>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                    <exclude>module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <mainClass>server.ServerMain</mainClass>
                 </transformer>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
               </transformers>
@@ -107,12 +144,24 @@
             <configuration>
               <outputFile>${project.build.directory}/training-client.jar</outputFile>
               <createDependencyReducedPom>false</createDependencyReducedPom>
-              <!-- The client uses only the JDK: no database libraries or server classes. -->
-              <artifactSet><includes><include>${project.groupId}:${project.artifactId}</include></includes></artifactSet>
+              <artifactSet>
+                <includes>
+                  <include>${project.groupId}:${project.artifactId}</include>
+                  <include>com.formdev:flatlaf</include>
+                </includes>
+              </artifactSet>
               <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>module-info.class</exclude>
+                    <exclude>META-INF/MANIFEST.MF</exclude>
+                  </excludes>
+                </filter>
                 <filter>
                   <artifact>${project.groupId}:${project.artifactId}</artifact>
                   <excludes>
+                    <exclude>desktop/**</exclude>
                     <exclude>server/**</exclude>
                     <exclude>database/**</exclude>
                   </excludes>
@@ -120,7 +169,7 @@
               </filters>
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                  <mainClass>client.network.NetworkClientMain</mainClass>
+                  <mainClass>client.ClientMain</mainClass>
                 </transformer>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
               </transformers>
@@ -131,6 +180,10 @@
     </plugins>
   </build>
   <profiles>
+    <profile>
+      <id>desktop</id>
+      <properties><exec.mainClass>desktop.DesktopMain</exec.mainClass></properties>
+    </profile>
     <profile>
       <id>client</id>
       <properties><exec.mainClass>client.ClientMain</exec.mainClass></properties>
