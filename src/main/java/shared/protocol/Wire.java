@@ -11,7 +11,7 @@ public final class Wire {
             + "java.lang.Number;java.lang.Long;java.lang.String;java.time.Ser;"
             + "java.time.LocalDateTime;shared.dto.CourseDTO;";
     private static final ObjectInputFilter REQUEST = ObjectInputFilter.Config.createFilter(COMMON
-            + "shared.protocol.Request;shared.protocol.Action;java.lang.Enum;java.lang.Double;!*");
+            + "shared.protocol.Request;shared.protocol.Action;shared.dto.StudentRegistration;shared.protocol.RoleChange;java.lang.Enum;java.lang.Double;!*");
     private static final ObjectInputFilter RESPONSE = ObjectInputFilter.Config.createFilter(COMMON
             + "shared.protocol.Response;shared.dto.AccountDTO;shared.dto.UserDTO;shared.dto.EnrollmentDTO;"
             + "java.lang.Integer;java.math.BigDecimal;java.math.BigInteger;byte;!*");
