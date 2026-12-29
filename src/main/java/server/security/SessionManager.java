@@ -118,6 +118,12 @@ public final class SessionManager {
         return removed;
     }
 
+    public void invalidateUser(long userId) {
+        sessions.forEach((key, entry) -> {
+            if (entry.context().userId() == userId) sessions.remove(key);
+        });
+    }
+
     public int activeSessionCount() {
         cleanupExpiredSessions();
         return sessions.size();
