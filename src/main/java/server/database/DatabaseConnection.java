@@ -6,12 +6,14 @@ import java.sql.SQLException;
 
 /** إعدادات MySQL ومصدر الاتصالات. يغلق المستدعي كل اتصال يفتحه. */
 public final class DatabaseConnection {
+    public static final String CATALOG = "training_system_simple";
+    public static final String LOCAL_URL = "jdbc:mysql://127.0.0.1:3306/" + CATALOG;
     private final String url;
     private final String user;
     private final String password;
 
     public DatabaseConnection() {
-        this(System.getenv("TRAINING_DB_URL"), System.getenv("TRAINING_DB_USER"),
+        this(System.getenv().getOrDefault("TRAINING_DB_URL",LOCAL_URL), System.getenv("TRAINING_DB_USER"),
                 System.getenv("TRAINING_DB_PASSWORD"));
     }
 
